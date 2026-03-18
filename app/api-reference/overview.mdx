@@ -1,0 +1,99 @@
+---
+title: App Router API Reference
+description: Complete API reference for Next.js App Router — components, functions, and utilities.
+---
+
+This section covers all built-in components and functions available in the Next.js App Router.
+
+## Components
+
+<CardGroup cols={2}>
+  <Card title="Image" href="/app/api-reference/components/image">
+    Optimized image component with automatic format selection, lazy loading, and layout shift prevention.
+  </Card>
+  <Card title="Link" href="/app/api-reference/components/link">
+    Client-side navigation component with prefetching and scroll management.
+  </Card>
+  <Card title="Script" href="/app/api-reference/components/script">
+    Optimized third-party script loading with configurable strategies.
+  </Card>
+  <Card title="Font" href="/app/api-reference/components/font">
+    Self-hosted font loading with automatic optimization and layout shift prevention.
+  </Card>
+  <Card title="Form" href="/app/api-reference/components/form">
+    Enhanced form component with client-side navigation and progressive enhancement.
+  </Card>
+</CardGroup>
+
+## Functions
+
+### Request / Response
+
+<CardGroup cols={2}>
+  <Card title="cookies" href="/app/api-reference/functions/cookies">
+    Read and write HTTP cookies in Server Components and Server Functions.
+  </Card>
+  <Card title="headers" href="/app/api-reference/functions/headers">
+    Read HTTP request headers in Server Components.
+  </Card>
+  <Card title="NextRequest" href="/app/api-reference/functions/next-request">
+    Extended Web Request API with convenience methods for cookies and URLs.
+  </Card>
+  <Card title="NextResponse" href="/app/api-reference/functions/next-response">
+    Extended Web Response API for redirects, rewrites, and cookie management.
+  </Card>
+</CardGroup>
+
+### Navigation
+
+<CardGroup cols={2}>
+  <Card title="redirect" href="/app/api-reference/functions/redirect">
+    Redirect users to another URL from Server and Client Components.
+  </Card>
+  <Card title="notFound" href="/app/api-reference/functions/not-found">
+    Render the not-found UI within a route segment.
+  </Card>
+  <Card title="useRouter" href="/app/api-reference/functions/use-router">
+    Programmatic client-side navigation hook.
+  </Card>
+  <Card title="usePathname" href="/app/api-reference/functions/use-pathname">
+    Read the current URL pathname in Client Components.
+  </Card>
+  <Card title="useSearchParams" href="/app/api-reference/functions/use-search-params">
+    Read the current URL query string in Client Components.
+  </Card>
+  <Card title="useParams" href="/app/api-reference/functions/use-params">
+    Read dynamic route params in Client Components.
+  </Card>
+</CardGroup>
+
+### Data & Caching
+
+<CardGroup cols={2}>
+  <Card title="fetch" href="/app/api-reference/functions/fetch">
+    Extended fetch API with server-side caching and revalidation semantics.
+  </Card>
+  <Card title="revalidatePath" href="/app/api-reference/functions/revalidate-path">
+    Invalidate cached data for a specific route path on demand.
+  </Card>
+  <Card title="revalidateTag" href="/app/api-reference/functions/revalidate-tag">
+    Invalidate cached data for a specific cache tag on demand.
+  </Card>
+  <Card title="generateStaticParams" href="/app/api-reference/functions/generate-static-params">
+    Pre-generate dynamic route segments at build time.
+  </Card>
+</CardGroup>
+
+### Metadata & Rendering
+
+<CardGroup cols={2}>
+  <Card title="generateMetadata" href="/app/api-reference/functions/generate-metadata">
+    Define static or dynamic page metadata for SEO and shareability.
+  </Card>
+  <Card title="after" href="/app/api-reference/functions/after">
+    Schedule work to run after a response is finished (logging, analytics).
+  </Card>
+  <Card title="draftMode" href="/app/api-reference/functions/draft-mode">
+    Enable and disable Draft Mode for previewing unpublished content.
+  </Card>
+</CardGroup>

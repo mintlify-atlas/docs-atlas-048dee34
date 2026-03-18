@@ -1,0 +1,350 @@
+---
+title: Next.js Compiler
+description: The Next.js Compiler is written in Rust using SWC. It transforms and minifies your application code, replacing Babel and Terser.
+---
+
+The Next.js Compiler is written in Rust using [SWC](https://swc.rs/). It transforms and minifies your JavaScript code for production, replacing Babel for per-file transforms and Terser for bundle minification.
+
+Compilation with the Next.js Compiler is **17x faster than Babel** and has been enabled by default since Next.js 12.
+
+<Note>
+  If your application has a `.babelrc` file, Next.js automatically falls back to Babel for transforming individual files. This ensures backward compatibility with custom Babel plugins.
+</Note>
+
+## Why SWC?
+
+[SWC](https://swc.rs/) is an extensible Rust-based platform for next-generation developer tools. Next.js chose SWC for several reasons:
+
+- **Extensibility:** SWC can be used as a Rust crate inside Next.js without forking the library or working around design constraints.
+- **Performance:** Switching to SWC achieved ~3x faster Fast Refresh and ~5x faster builds, with more optimization headroom available.
+- **WebAssembly:** Rust's WASM support means Next.js can run on any platform, including environments without native binaries.
+- **Community:** The Rust ecosystem and community continue to grow rapidly.
+
+## Package structure
+
+The compiler is split across several Rust crates:
+
+| Crate | Description |
+|---|---|
+| `next-custom-transforms` | Next.js-specific SWC transform visitors used by both Turbopack and the plain SWC bindings |
+| `next-core` | Turbopack features for Next.js core, including `CustomTransformer` implementations that wrap the SWC visitors |
+| `next-api` | Binding interface that exposes Next.js functionality via `next-core` |
+| `next-napi-bindings` | Node.js native addon (napi) bindings |
+| `wasm` | WebAssembly bindings for platforms without native binary support |
+
+```
+next-custom-transforms
+    ├── napi (node.js bindings)
+    ├── wasm (wasm bindings)
+    ├── next-core
+    │       ├── next-api
+    │       └── next-build
+```
+
+## Supported transforms
+
+### Styled Components
+
+The Next.js Compiler ports `babel-plugin-styled-components`. Enable it in `next.config.js`:
+
+```js filename="next.config.js"
+module.exports = {
+  compiler: {
+    styledComponents: true,
+  },
+}
+```
+
+For advanced configuration, pass an options object:
+
+```js filename="next.config.js"
+module.exports = {
+  compiler: {
+    styledComponents: {
+      // Enabled by default in development, disabled in production.
+      // Overrides the default for all environments when set.
+      displayName: true,
+      // Enabled by default.
+      ssr: true,
+      // Enabled by default.
+      fileName: true,
+      // Empty by default.
+      topLevelImportPaths: [],
+      // Defaults to ["index"].
+      meaninglessFileNames: ['index'],
+      // Enabled by default.
+      minify: true,
+      // Enabled by default.
+      transpileTemplateLiterals: true,
+      // Empty by default.
+      namespace: '',
+      // Disabled by default.
+      pure: false,
+      // Enabled by default.
+      cssProp: true,
+    },
+  },
+}
+```
+
+<Note>
+  The `ssr` and `displayName` transforms are the primary requirements for using `styled-components` with Next.js server-side rendering.
+</Note>
+
+### Emotion
+
+The Next.js Compiler ports `@emotion/babel-plugin`. Enable it in `next.config.js`:
+
+```js filename="next.config.js"
+module.exports = {
+  compiler: {
+    emotion: {
+      // Default is true. Disabled when build type is production.
+      sourceMap: true,
+      // Default is 'dev-only'. Options: 'never' | 'dev-only' | 'always'.
+      autoLabel: 'dev-only',
+      // Default is '[local]'. Allowed values: '[local]', '[filename]', '[dirname]'.
+      labelFormat: '[local]',
+      // Optional: tells the compiler which imports to transform.
+      importMap: {
+        '@emotion/react': {
+          css: {
+            canonicalImport: ['@emotion/react', 'css'],
+          },
+        },
+      },
+    },
+  },
+}
+```
+
+### Jest
+
+The Next.js Compiler simplifies Jest configuration by handling test transforms automatically:
+
+- Auto-mocks `.css`, `.module.css`, `.scss` variants, and image imports
+- Sets up the SWC `transform` automatically
+- Loads `.env` files (and all variants) into `process.env`
+- Excludes `node_modules` and `.next` from test resolving and transforms
+- Loads `next.config.js` for flags that enable experimental SWC transforms
+
+```js filename="jest.config.js"
+const nextJest = require('next/jest')
+
+const createJestConfig = nextJest({ dir: './' })
+
+const customJestConfig = {
+  setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+}
+
+module.exports = createJestConfig(customJestConfig)
+```
+
+### Relay
+
+To enable [Relay](https://relay.dev/) support:
+
+```js filename="next.config.js"
+module.exports = {
+  compiler: {
+    relay: {
+      // Should match relay.config.js
+      src: './',
+      artifactDirectory: './__generated__',
+      language: 'typescript',
+      eagerEsModules: false,
+    },
+  },
+}
+```
+
+<Warning>
+  Set `artifactDirectory` outside of the `pages` directory. If `relay-compiler` generates files inside `pages`, Next.js treats them as routes, which breaks production builds.
+</Warning>
+
+### Remove React properties
+
+Removes JSX properties from the compiled output. Commonly used for test attributes. Similar to `babel-plugin-react-remove-properties`.
+
+```js filename="next.config.js"
+// Remove properties matching the default regex ^data-test
+module.exports = {
+  compiler: {
+    reactRemoveProperties: true,
+  },
+}
+```
+
+To target custom properties:
+
+```js filename="next.config.js"
+module.exports = {
+  compiler: {
+    // Regexes are processed in Rust. Syntax differs from JavaScript RegExp.
+    // See https://docs.rs/regex for the Rust regex syntax.
+    reactRemoveProperties: { properties: ['^data-custom$'] },
+  },
+}
+```
+
+### Remove console calls
+
+Strips `console.*` calls from application code (not `node_modules`). Similar to `babel-plugin-transform-remove-console`.
+
+```js filename="next.config.js"
+// Remove all console.* calls
+module.exports = {
+  compiler: {
+    removeConsole: true,
+  },
+}
+```
+
+```js filename="next.config.js"
+// Remove all console.* calls except console.error
+module.exports = {
+  compiler: {
+    removeConsole: {
+      exclude: ['error'],
+    },
+  },
+}
+```
+
+### Module transpilation
+
+Automatically transpiles and bundles dependencies from local packages (monorepos) or `node_modules`. Replaces the `next-transpile-modules` package.
+
+```js filename="next.config.js"
+module.exports = {
+  transpilePackages: ['@acme/ui', 'lodash-es'],
+}
+```
+
+### Build-time variable replacement
+
+The `define` option statically replaces variables in your code at build time:
+
+```js filename="next.config.js"
+module.exports = {
+  compiler: {
+    // Replaces variables in all environments (server, edge, client)
+    define: {
+      MY_VARIABLE: 'my-string',
+      'process.env.MY_ENV_VAR': 'my-env-var',
+    },
+    // Replaces variables only in server-side code (server and edge)
+    defineServer: {
+      MY_SERVER_VARIABLE: 'my-server-var',
+    },
+  },
+}
+```
+
+### Legacy decorators
+
+Next.js automatically detects `experimentalDecorators` in `jsconfig.json` or `tsconfig.json`.
+
+<Warning>
+  Legacy decorators are supported for backward compatibility only. We do not recommend using them in new applications.
+</Warning>
+
+```json
+{
+  "compilerOptions": {
+    "experimentalDecorators": true
+  }
+}
+```
+
+### JSX import source
+
+Next.js automatically detects `jsxImportSource` in `jsconfig.json` or `tsconfig.json`. Used with libraries like [Theme UI](https://theme-ui.com).
+
+```json
+{
+  "compilerOptions": {
+    "jsxImportSource": "theme-ui"
+  }
+}
+```
+
+## Minification
+
+The SWC compiler handles minification by default since Next.js v13. It is **7x faster than Terser**.
+
+<Note>
+  Starting with Next.js v15, minification configuration via `next.config.js` is not supported. The `swcMinify` flag has been removed.
+</Note>
+
+## Build lifecycle hooks
+
+### `runAfterProductionCompile`
+
+Runs after production compilation finishes, before post-compilation tasks such as type checking and static page generation. Useful for third-party tools that need to collect build outputs like sourcemaps.
+
+```js filename="next.config.js"
+module.exports = {
+  compiler: {
+    runAfterProductionCompile: async ({ distDir, projectDir }) => {
+      // distDir: build output directory (defaults to .next)
+      // projectDir: root directory of the project
+      console.log(`Build output in: ${distDir}`)
+    },
+  },
+}
+```
+
+## Experimental features
+
+### SWC trace profiling
+
+Generates SWC internal transform traces in Chromium's [trace event format](https://docs.google.com/document/d/1CvAClvFfyA5R-PhYUmn5OOQtYMH4h6I0nSsKchNAySU/).
+
+```js filename="next.config.js"
+module.exports = {
+  experimental: {
+    swcTraceProfiling: true,
+  },
+}
+```
+
+When enabled, SWC writes trace files named `swc-trace-profile-${timestamp}.json` to `.next/`. Open them with [Perfetto](https://ui.perfetto.dev/) or [Speedscope](https://www.speedscope.app/).
+
+### SWC plugins
+
+Customize transform behavior using SWC's experimental WebAssembly plugin system:
+
+```js filename="next.config.js"
+module.exports = {
+  experimental: {
+    swcPlugins: [
+      [
+        'plugin-name', // npm package name or absolute path to .wasm binary
+        {
+          // plugin options
+        },
+      ],
+    ],
+  },
+}
+```
+
+`swcPlugins` accepts an array of `[pluginPath, options]` tuples.
+
+## Unsupported features
+
+If your application includes a `.babelrc` file, Next.js falls back to Babel for individual file transforms. This maintains backward compatibility with custom Babel plugins.
+
+If you're using a custom Babel configuration that you'd like ported to the Next.js Compiler, [share your configuration](https://github.com/vercel/next.js/discussions/30174).
+
+## Version history
+
+| Version | Changes |
+|---|---|
+| `v13.1.0` | Module Transpilation and Modularize Imports stable. |
+| `v13.0.0` | SWC Minifier enabled by default. |
+| `v12.3.0` | SWC Minifier stable. |
+| `v12.2.0` | SWC Plugins experimental support added. |
+| `v12.1.0` | Added support for Styled Components, Jest, Relay, Remove React Properties, Legacy Decorators, Remove Console, and `jsxImportSource`. |
+| `v12.0.0` | Next.js Compiler introduced. |

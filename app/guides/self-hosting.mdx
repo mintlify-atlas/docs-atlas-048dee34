@@ -1,0 +1,172 @@
+---
+title: "Self-Hosting"
+description: "Deploy your Next.js application to your own infrastructure using Node.js, Docker, or as a static export."
+---
+
+You can self-host Next.js on any server that supports Node.js or Docker containers.
+
+## Node.js server
+
+### Build and start
+
+```bash
+npm run build
+npm run start
+```
+
+By default, `next start` runs on port 3000:
+
+```bash
+npm run start -- -p 8080
+# or
+npx next start -p 8080
+```
+
+### Environment variables
+
+Set environment variables before starting the server:
+
+```bash
+NODE_ENV=production PORT=3000 node .next/standalone/server.js
+```
+
+## Docker deployment
+
+### Standalone output
+
+Enable standalone output to create a minimal production build:
+
+```js next.config.js
+module.exports = {
+  output: 'standalone',
+}
+```
+
+This creates a `.next/standalone` directory that can be deployed without `node_modules`.
+
+### Dockerfile
+
+```dockerfile Dockerfile
+FROM node:18-alpine AS base
+
+# Install dependencies only when needed
+FROM base AS deps
+RUN apk add --no-cache libc6-compat
+WORKDIR /app
+COPY package.json yarn.lock* package-lock.json* pnpm-lock.yaml* ./
+RUN \
+  if [ -f yarn.lock ]; then yarn --frozen-lockfile; \
+  elif [ -f package-lock.json ]; then npm ci; \
+  elif [ -f pnpm-lock.yaml ]; then corepack enable pnpm && pnpm i --frozen-lockfile; \
+  else echo "Lockfile not found." && exit 1; \
+  fi
+
+# Build the application
+FROM base AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN npm run build
+
+# Production image
+FROM base AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+RUN addgroup --system --gid 1001 nodejs
+RUN adduser --system --uid 1001 nextjs
+
+COPY --from=builder /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+
+USER nextjs
+
+EXPOSE 3000
+ENV PORT=3000
+ENV HOSTNAME="0.0.0.0"
+
+CMD ["node", "server.js"]
+```
+
+Build and run the Docker image:
+
+```bash
+docker build -t my-next-app .
+docker run -p 3000:3000 my-next-app
+```
+
+## Static export
+
+For sites that don't need server-side features, export to static HTML:
+
+```js next.config.js
+module.exports = { output: 'export' }
+```
+
+```bash
+npm run build
+# Output is in the out/ directory
+npx serve out
+```
+
+See the [Static Exports guide](/app/guides/static-exports) for more details.
+
+## Caching and CDN
+
+### Cache headers
+
+Next.js sets appropriate `Cache-Control` headers automatically:
+
+- Static assets (JS, CSS, images): `public, max-age=31536000, immutable`
+- HTML pages: Depends on rendering mode
+- API routes: `private, no-store` by default
+
+### Reverse proxy
+
+When deploying behind nginx:
+
+```nginx nginx.conf
+server {
+  listen 80;
+  server_name example.com;
+
+  location / {
+    proxy_pass http://localhost:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection 'upgrade';
+    proxy_set_header Host $host;
+    proxy_cache_bypass $http_upgrade;
+  }
+}
+```
+
+## Health checks
+
+Add a health check endpoint:
+
+```ts app/api/health/route.ts
+export async function GET() {
+  return Response.json({ status: 'ok', timestamp: new Date().toISOString() })
+}
+```
+
+## Memory optimization
+
+For large applications, increase Node.js memory:
+
+```bash
+NODE_OPTIONS='--max-old-space-size=4096' npm run build
+```
+
+Or in `package.json`:
+
+```json package.json
+{
+  "scripts": {
+    "build": "NODE_OPTIONS='--max-old-space-size=4096' next build"
+  }
+}
+```

@@ -1,0 +1,385 @@
+---
+title: Mutating Data
+description: Learn how to create, update, and delete data using Server Functions and Server Actions in Next.js.
+---
+
+You can mutate data in Next.js using [React Server Functions](https://react.dev/reference/rsc/server-functions). This page covers how to [create](#creating-server-functions) and [invoke](#invoking-server-functions) them.
+
+## What are Server Functions?
+
+A **Server Function** is an async function that runs on the server. You call it from the client through a network request.
+
+In a mutation context, Server Functions are also called **Server Actions** — async functions used with `startTransition`. This happens automatically when the function is:
+
+- Passed to a `<form>` via the `action` prop
+- Passed to a `<button>` via the `formAction` prop
+
+When an action is invoked, Next.js returns both the updated UI and new data in a single server roundtrip.
+
+<Warning>
+Server Functions are reachable via direct POST requests, not just through your UI. Always verify authentication and authorization inside every Server Function. See the [Data Security guide](/app/guides/authentication) for recommended patterns.
+</Warning>
+
+## Creating Server Functions
+
+Use the [`use server`](https://react.dev/reference/rsc/use-server) directive — either at the top of a function body or at the top of a file to mark all exports.
+
+<CodeGroup>
+  ```ts app/lib/actions.ts
+  import { auth } from '@/lib/auth'
+
+  export async function createPost(formData: FormData) {
+    'use server'
+    const session = await auth()
+    if (!session?.user) {
+      throw new Error('Unauthorized')
+    }
+
+    const title = formData.get('title')
+    const content = formData.get('content')
+
+    // Mutate data
+    // Revalidate cache
+  }
+
+  export async function deletePost(formData: FormData) {
+    'use server'
+    const session = await auth()
+    if (!session?.user) {
+      throw new Error('Unauthorized')
+    }
+
+    const id = formData.get('id')
+
+    // Verify the user owns this resource before deleting
+    // Mutate data
+    // Revalidate cache
+  }
+  ```
+
+  ```js app/lib/actions.js
+  import { auth } from '@/lib/auth'
+
+  export async function createPost(formData) {
+    'use server'
+    const session = await auth()
+    if (!session?.user) {
+      throw new Error('Unauthorized')
+    }
+
+    const title = formData.get('title')
+    const content = formData.get('content')
+
+    // Mutate data
+    // Revalidate cache
+  }
+  ```
+</CodeGroup>
+
+### In Server Components
+
+Server Functions can be inlined directly in Server Components:
+
+<CodeGroup>
+  ```tsx app/page.tsx
+  export default function Page() {
+    async function createPost(formData: FormData) {
+      'use server'
+      // ...
+    }
+
+    return <form action={createPost}>{/* ... */}</form>
+  }
+  ```
+
+  ```jsx app/page.js
+  export default function Page() {
+    async function createPost(formData) {
+      'use server'
+      // ...
+    }
+
+    return <form action={createPost}>{/* ... */}</form>
+  }
+  ```
+</CodeGroup>
+
+### In Client Components
+
+Client Components cannot define Server Functions, but they can import them from a file with `"use server"` at the top:
+
+<CodeGroup>
+  ```ts app/actions.ts
+  'use server'
+
+  export async function createPost() {}
+  ```
+
+  ```tsx app/ui/button.tsx
+  'use client'
+
+  import { createPost } from '@/app/actions'
+
+  export function Button() {
+    return <button formAction={createPost}>Create</button>
+  }
+  ```
+</CodeGroup>
+
+### Passing actions as props
+
+You can pass a Server Function to a Client Component as a prop:
+
+<CodeGroup>
+  ```tsx app/client-component.tsx
+  'use client'
+
+  export default function ClientComponent({
+    updateItemAction,
+  }: {
+    updateItemAction: (formData: FormData) => void
+  }) {
+    return <form action={updateItemAction}>{/* ... */}</form>
+  }
+  ```
+</CodeGroup>
+
+## Invoking Server Functions
+
+### Forms
+
+Pass a Server Function to the `action` prop of a `<form>`. The function automatically receives the [`FormData`](https://developer.mozilla.org/docs/Web/API/FormData/FormData) object:
+
+<CodeGroup>
+  ```tsx app/ui/form.tsx
+  import { createPost } from '@/app/actions'
+
+  export function Form() {
+    return (
+      <form action={createPost}>
+        <input type="text" name="title" />
+        <input type="text" name="content" />
+        <button type="submit">Create</button>
+      </form>
+    )
+  }
+  ```
+
+  ```jsx app/ui/form.js
+  import { createPost } from '@/app/actions'
+
+  export function Form() {
+    return (
+      <form action={createPost}>
+        <input type="text" name="title" />
+        <input type="text" name="content" />
+        <button type="submit">Create</button>
+      </form>
+    )
+  }
+  ```
+</CodeGroup>
+
+### Event Handlers
+
+Invoke Server Functions in Client Components using event handlers like `onClick`:
+
+<CodeGroup>
+  ```tsx app/like-button.tsx
+  'use client'
+
+  import { incrementLike } from './actions'
+  import { useState } from 'react'
+
+  export default function LikeButton({ initialLikes }: { initialLikes: number }) {
+    const [likes, setLikes] = useState(initialLikes)
+
+    return (
+      <>
+        <p>Total Likes: {likes}</p>
+        <button
+          onClick={async () => {
+            const updatedLikes = await incrementLike()
+            setLikes(updatedLikes)
+          }}
+        >
+          Like
+        </button>
+      </>
+    )
+  }
+  ```
+
+  ```jsx app/like-button.js
+  'use client'
+
+  import { incrementLike } from './actions'
+  import { useState } from 'react'
+
+  export default function LikeButton({ initialLikes }) {
+    const [likes, setLikes] = useState(initialLikes)
+
+    return (
+      <>
+        <p>Total Likes: {likes}</p>
+        <button
+          onClick={async () => {
+            const updatedLikes = await incrementLike()
+            setLikes(updatedLikes)
+          }}
+        >
+          Like
+        </button>
+      </>
+    )
+  }
+  ```
+</CodeGroup>
+
+## Examples
+
+### Showing a pending state
+
+Use React's [`useActionState`](https://react.dev/reference/react/useActionState) hook to show a loading indicator while the Server Function executes:
+
+<CodeGroup>
+  ```tsx app/ui/button.tsx
+  'use client'
+
+  import { useActionState, startTransition } from 'react'
+  import { createPost } from '@/app/actions'
+  import { LoadingSpinner } from '@/app/ui/loading-spinner'
+
+  export function Button() {
+    const [state, action, pending] = useActionState(createPost, false)
+
+    return (
+      <button onClick={() => startTransition(action)}>
+        {pending ? <LoadingSpinner /> : 'Create Post'}
+      </button>
+    )
+  }
+  ```
+</CodeGroup>
+
+### Revalidate data after mutation
+
+After mutating data, revalidate the Next.js cache to show the latest data:
+
+<CodeGroup>
+  ```ts app/lib/actions.ts
+  import { auth } from '@/lib/auth'
+  import { revalidatePath } from 'next/cache'
+
+  export async function createPost(formData: FormData) {
+    'use server'
+    const session = await auth()
+    if (!session?.user) {
+      throw new Error('Unauthorized')
+    }
+    // Mutate data...
+
+    revalidatePath('/posts')
+  }
+  ```
+
+  ```js app/actions.js
+  import { auth } from '@/lib/auth'
+  import { revalidatePath } from 'next/cache'
+
+  export async function createPost(formData) {
+    'use server'
+    const session = await auth()
+    if (!session?.user) {
+      throw new Error('Unauthorized')
+    }
+    // Mutate data...
+    revalidatePath('/posts')
+  }
+  ```
+</CodeGroup>
+
+You can also use [`revalidateTag`](/app/api-reference/functions/revalidate-tag) to revalidate by cache tag, or [`refresh`](/app/api-reference/functions/use-router) from `next/cache` to refresh the current page.
+
+### Redirect after a mutation
+
+Redirect the user to a different page after a successful mutation:
+
+<CodeGroup>
+  ```ts app/lib/actions.ts
+  'use server'
+
+  import { auth } from '@/lib/auth'
+  import { revalidatePath } from 'next/cache'
+  import { redirect } from 'next/navigation'
+
+  export async function createPost(formData: FormData) {
+    const session = await auth()
+    if (!session?.user) {
+      throw new Error('Unauthorized')
+    }
+    // Mutate data...
+
+    revalidatePath('/posts')
+    redirect('/posts')
+  }
+  ```
+</CodeGroup>
+
+<Note>
+`redirect` throws a framework-handled exception. Any code after it won't execute. Call `revalidatePath` or `revalidateTag` before `redirect`.
+</Note>
+
+### Cookies
+
+Get, set, and delete cookies inside a Server Action using the [`cookies`](/app/api-reference/functions/cookies) API:
+
+<CodeGroup>
+  ```ts app/actions.ts
+  'use server'
+
+  import { cookies } from 'next/headers'
+
+  export async function exampleAction() {
+    const cookieStore = await cookies()
+
+    // Get cookie
+    cookieStore.get('name')?.value
+
+    // Set cookie
+    cookieStore.set('name', 'Delba')
+
+    // Delete cookie
+    cookieStore.delete('name')
+  }
+  ```
+</CodeGroup>
+
+When you set or delete a cookie in a Server Action, Next.js re-renders the current page and its layouts so the UI reflects the new cookie value.
+
+### Using `useEffect`
+
+Invoke a Server Function when the component mounts or a dependency changes:
+
+<CodeGroup>
+  ```tsx app/view-count.tsx
+  'use client'
+
+  import { incrementViews } from './actions'
+  import { useState, useEffect, useTransition } from 'react'
+
+  export default function ViewCount({ initialViews }: { initialViews: number }) {
+    const [views, setViews] = useState(initialViews)
+    const [isPending, startTransition] = useTransition()
+
+    useEffect(() => {
+      startTransition(async () => {
+        const updatedViews = await incrementViews()
+        setViews(updatedViews)
+      })
+    }, [])
+
+    return <p>Total Views: {views}</p>
+  }
+  ```
+</CodeGroup>

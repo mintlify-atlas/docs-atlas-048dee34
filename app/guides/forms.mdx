@@ -1,0 +1,197 @@
+---
+title: "Forms"
+description: "Learn how to build forms in Next.js using Server Actions, useActionState, and the Form component."
+---
+
+Next.js provides first-class support for forms with Server Actions, progressive enhancement, and built-in form components.
+
+## Server Actions with forms
+
+Bind a Server Action directly to a form's `action` attribute:
+
+```tsx app/contact/page.tsx
+import { submitContact } from './actions'
+
+export default function ContactPage() {
+  return (
+    <form action={submitContact}>
+      <input name="name" placeholder="Your name" required />
+      <input name="email" type="email" placeholder="Your email" required />
+      <textarea name="message" placeholder="Message" required />
+      <button type="submit">Send</button>
+    </form>
+  )
+}
+```
+
+```ts app/contact/actions.ts
+'use server'
+import { redirect } from 'next/navigation'
+
+export async function submitContact(formData: FormData) {
+  const name = formData.get('name') as string
+  const email = formData.get('email') as string
+  const message = formData.get('message') as string
+
+  await db.insert(contacts).values({ name, email, message })
+  redirect('/thank-you')
+}
+```
+
+## Form with pending state and validation
+
+Use `useActionState` to handle pending state and display validation errors:
+
+```tsx app/contact/contact-form.tsx
+'use client'
+
+import { useActionState } from 'react'
+import { submitContact } from './actions'
+
+export function ContactForm() {
+  const [state, action, isPending] = useActionState(submitContact, null)
+
+  return (
+    <form action={action}>
+      <div>
+        <input name="name" placeholder="Your name" required />
+        {state?.errors?.name && <p className="text-red-500">{state.errors.name}</p>}
+      </div>
+      <div>
+        <input name="email" type="email" placeholder="Your email" required />
+        {state?.errors?.email && <p className="text-red-500">{state.errors.email}</p>}
+      </div>
+      <div>
+        <textarea name="message" placeholder="Message" required />
+        {state?.errors?.message && <p className="text-red-500">{state.errors.message}</p>}
+      </div>
+      {state?.message && <p className="text-green-500">{state.message}</p>}
+      <button type="submit" disabled={isPending}>
+        {isPending ? 'Sending...' : 'Send'}
+      </button>
+    </form>
+  )
+}
+```
+
+Update the Server Action to return validation state:
+
+```ts app/contact/actions.ts
+'use server'
+
+import * as z from 'zod'
+
+const schema = z.object({
+  name: z.string().min(2),
+  email: z.email(),
+  message: z.string().min(10),
+})
+
+export async function submitContact(
+  prevState: any,
+  formData: FormData
+) {
+  const result = schema.safeParse({
+    name: formData.get('name'),
+    email: formData.get('email'),
+    message: formData.get('message'),
+  })
+
+  if (!result.success) {
+    return { errors: result.error.flatten().fieldErrors }
+  }
+
+  await db.insert(contacts).values(result.data)
+  return { message: 'Thank you! We will be in touch.' }
+}
+```
+
+## The `<Form>` component
+
+Next.js's built-in `<Form>` component extends HTML `<form>` with client-side navigation:
+
+```tsx app/search/page.tsx
+import Form from 'next/form'
+
+export default function SearchPage() {
+  return (
+    <Form action="/search">
+      <input name="q" placeholder="Search..." />
+      <button type="submit">Search</button>
+    </Form>
+  )
+}
+```
+
+When the form submits, Next.js navigates to `/search?q=...` using client-side navigation (no full page reload).
+
+## Optimistic updates
+
+Use `useOptimistic` to show immediate UI feedback before the server responds:
+
+```tsx app/todo/todo-list.tsx
+'use client'
+
+import { useOptimistic, useTransition } from 'react'
+import { toggleTodo } from './actions'
+
+export function TodoList({ todos }: { todos: Todo[] }) {
+  const [optimisticTodos, setOptimisticTodos] = useOptimistic(
+    todos,
+    (state, toggledId: string) =>
+      state.map((todo) =>
+        todo.id === toggledId ? { ...todo, completed: !todo.completed } : todo
+      )
+  )
+  const [, startTransition] = useTransition()
+
+  return (
+    <ul>
+      {optimisticTodos.map((todo) => (
+        <li key={todo.id}>
+          <button
+            onClick={() => {
+              startTransition(async () => {
+                setOptimisticTodos(todo.id)
+                await toggleTodo(todo.id)
+              })
+            }}
+          >
+            {todo.completed ? '✓' : '○'} {todo.title}
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+```
+
+## File uploads
+
+Handle file uploads with `FormData` in Server Actions:
+
+```tsx app/upload/upload-form.tsx
+'use client'
+
+import { uploadFile } from './actions'
+
+export function UploadForm() {
+  return (
+    <form action={uploadFile}>
+      <input type="file" name="file" accept="image/*" required />
+      <button type="submit">Upload</button>
+    </form>
+  )
+}
+```
+
+```ts app/upload/actions.ts
+'use server'
+
+export async function uploadFile(formData: FormData) {
+  const file = formData.get('file') as File
+  const bytes = await file.arrayBuffer()
+  const buffer = Buffer.from(bytes)
+  // Save or process the file...
+}
+```

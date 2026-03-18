@@ -1,0 +1,238 @@
+---
+title: route.js
+description: API reference for the route.js file convention for creating Route Handlers in the Next.js App Router.
+---
+
+Route Handlers let you create custom request handlers for a given route using the Web [Request](https://developer.mozilla.org/docs/Web/API/Request) and [Response](https://developer.mozilla.org/docs/Web/API/Response) APIs. Route Handlers can only exist in the `app` directory and **cannot** be used alongside `page.js` at the same route segment level.
+
+<CodeGroup>
+```ts title="app/api/route.ts"
+export async function GET() {
+  return Response.json({ message: 'Hello World' })
+}
+```
+
+```js title="app/api/route.js"
+export async function GET() {
+  return Response.json({ message: 'Hello World' })
+}
+```
+</CodeGroup>
+
+## Reference
+
+### HTTP Methods
+
+A `route` file can export named functions for each HTTP method. The following methods are supported: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, and `OPTIONS`.
+
+```ts title="app/api/route.ts"
+export async function GET(request: Request) {}
+export async function HEAD(request: Request) {}
+export async function POST(request: Request) {}
+export async function PUT(request: Request) {}
+export async function DELETE(request: Request) {}
+export async function PATCH(request: Request) {}
+// If OPTIONS is not defined, Next.js automatically implements it
+// and sets the Allow header based on other exported methods.
+export async function OPTIONS(request: Request) {}
+```
+
+<Note>
+  If `OPTIONS` is not defined, Next.js automatically implements it and sets the appropriate `Allow` response header based on the other methods exported from the file.
+</Note>
+
+### Parameters
+
+<ParamField path="request" type="NextRequest">
+  The `request` object is a [`NextRequest`](/app/api-reference/functions/next-request) instance, which extends the standard Web `Request` API. It provides additional convenience methods for accessing `cookies` and a parsed `nextUrl` object.
+
+  ```ts title="app/api/route.ts"
+  import type { NextRequest } from 'next/server'
+
+  export async function GET(request: NextRequest) {
+    const url = request.nextUrl
+    const searchParams = url.searchParams
+    const query = searchParams.get('query')
+    return Response.json({ query })
+  }
+  ```
+</ParamField>
+
+<ParamField path="context" type="{ params: Promise<Record<string, string | string[]>> }">
+  Contains `params`, a promise that resolves to the dynamic route parameters for the current route.
+
+  ```ts title="app/dashboard/[team]/route.ts"
+  export async function GET(
+    request: Request,
+    { params }: { params: Promise<{ team: string }> }
+  ) {
+    const { team } = await params
+    return Response.json({ team })
+  }
+  ```
+
+  | Example | URL | `params` |
+  | --- | --- | --- |
+  | `app/dashboard/[team]/route.js` | `/dashboard/1` | `Promise<{ team: '1' }>` |
+  | `app/shop/[tag]/[item]/route.js` | `/shop/1/2` | `Promise<{ tag: '1', item: '2' }>` |
+  | `app/blog/[...slug]/route.js` | `/blog/1/2` | `Promise<{ slug: ['1', '2'] }>` |
+</ParamField>
+
+### `RouteContext` Type Helper
+
+Use `RouteContext` for strongly typed `params` inferred from a route literal. Globally available after running `next dev`, `next build`, or `next typegen`.
+
+```ts title="app/users/[id]/route.ts"
+import type { NextRequest } from 'next/server'
+
+export async function GET(_req: NextRequest, ctx: RouteContext<'/users/[id]'>) {
+  const { id } = await ctx.params
+  return Response.json({ id })
+}
+```
+
+## Examples
+
+### Reading Cookies
+
+```ts title="app/api/route.ts"
+import { cookies } from 'next/headers'
+
+export async function GET(request: Request) {
+  const cookieStore = await cookies()
+  const token = cookieStore.get('token')
+
+  return new Response('Hello', {
+    status: 200,
+    headers: { 'Set-Cookie': `token=${token?.value}` },
+  })
+}
+```
+
+### Reading Headers
+
+```ts title="app/api/route.ts"
+import { headers } from 'next/headers'
+
+export async function GET() {
+  const headersList = await headers()
+  const referer = headersList.get('referer')
+
+  return new Response('Hello', {
+    status: 200,
+    headers: { referer: referer ?? '' },
+  })
+}
+```
+
+### Reading Request Body
+
+```ts title="app/items/route.ts"
+export async function POST(request: Request) {
+  const body = await request.json()
+  return Response.json({ received: body })
+}
+```
+
+### Reading Form Data
+
+```ts title="app/items/route.ts"
+export async function POST(request: Request) {
+  const formData = await request.formData()
+  const name = formData.get('name')
+  const email = formData.get('email')
+  return Response.json({ name, email })
+}
+```
+
+### Redirects
+
+```ts title="app/api/route.ts"
+import { redirect } from 'next/navigation'
+
+export async function GET() {
+  redirect('https://nextjs.org/')
+}
+```
+
+### CORS Headers
+
+```ts title="app/api/route.ts"
+export async function GET() {
+  return new Response('Hello', {
+    status: 200,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    },
+  })
+}
+```
+
+### Streaming Responses
+
+```ts title="app/api/stream/route.ts"
+const encoder = new TextEncoder()
+
+async function* makeIterator() {
+  yield encoder.encode('<p>One</p>')
+  await new Promise((r) => setTimeout(r, 200))
+  yield encoder.encode('<p>Two</p>')
+  await new Promise((r) => setTimeout(r, 200))
+  yield encoder.encode('<p>Three</p>')
+}
+
+export async function GET() {
+  const stream = ReadableStream.from(makeIterator())
+  return new Response(stream)
+}
+```
+
+### Revalidating Cached Data
+
+```ts title="app/posts/route.ts"
+export const revalidate = 60
+
+export async function GET() {
+  const data = await fetch('https://api.example.com/posts')
+  const posts = await data.json()
+  return Response.json(posts)
+}
+```
+
+### Webhooks
+
+```ts title="app/api/webhook/route.ts"
+export async function POST(request: Request) {
+  try {
+    const payload = await request.text()
+    // Process the webhook payload
+    return new Response('OK', { status: 200 })
+  } catch (error) {
+    return new Response(`Webhook error: ${(error as Error).message}`, {
+      status: 400,
+    })
+  }
+}
+```
+
+### Segment Config Options
+
+Route Handlers support the same [route segment configuration](/app/api-reference/config/next-config) as pages and layouts.
+
+```ts title="app/items/route.ts"
+export const dynamic = 'auto'
+export const dynamicParams = true
+export const revalidate = false
+export const runtime = 'nodejs'
+export const preferredRegion = 'auto'
+```
+
+## Version History
+
+| Version | Changes |
+| --- | --- |
+| `v15.0.0-RC` | `context.params` is now a Promise. A [codemod](/app/guides/upgrading) is available. |
+| `v15.0.0-RC` | Default caching for `GET` handlers changed from static to dynamic. |
+| `v13.2.0` | Route Handlers introduced. |

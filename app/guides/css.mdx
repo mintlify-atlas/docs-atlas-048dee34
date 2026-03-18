@@ -1,0 +1,168 @@
+---
+title: "CSS"
+description: "Learn the different ways to add CSS to your Next.js application — Tailwind CSS, CSS Modules, Global CSS, and more."
+---
+
+Next.js supports multiple approaches for styling your application.
+
+## Tailwind CSS
+
+[Tailwind CSS](https://tailwindcss.com/) is a utility-first CSS framework. It's the recommended approach for most Next.js projects.
+
+<Steps>
+  <Step title="Install Tailwind CSS">
+    <CodeGroup>
+    ```bash npm
+    npm install -D tailwindcss @tailwindcss/postcss
+    ```
+    ```bash pnpm
+    pnpm add -D tailwindcss @tailwindcss/postcss
+    ```
+    ```bash yarn
+    yarn add -D tailwindcss @tailwindcss/postcss
+    ```
+    </CodeGroup>
+  </Step>
+  <Step title="Configure PostCSS">
+    ```js postcss.config.mjs
+    export default {
+      plugins: {
+        '@tailwindcss/postcss': {},
+      },
+    }
+    ```
+  </Step>
+  <Step title="Import Tailwind in your global CSS">
+    ```css app/globals.css
+    @import 'tailwindcss';
+    ```
+  </Step>
+  <Step title="Import CSS in your root layout">
+    ```tsx app/layout.tsx
+    import './globals.css'
+
+    export default function RootLayout({ children }: { children: React.ReactNode }) {
+      return (
+        <html lang="en">
+          <body>{children}</body>
+        </html>
+      )
+    }
+    ```
+  </Step>
+</Steps>
+
+Now use Tailwind classes anywhere in your application:
+
+```tsx app/page.tsx
+export default function Page() {
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-between p-24">
+      <h1 className="text-4xl font-bold">Welcome to Next.js!</h1>
+    </main>
+  )
+}
+```
+
+## CSS Modules
+
+CSS Modules scope CSS locally by generating unique class names. Create a `.module.css` file:
+
+```css app/blog/blog.module.css
+.blog {
+  padding: 24px;
+}
+
+.title {
+  font-size: 1.5rem;
+  font-weight: bold;
+}
+```
+
+Import and use in your component:
+
+```tsx app/blog/page.tsx
+import styles from './blog.module.css'
+
+export default function Page() {
+  return (
+    <main className={styles.blog}>
+      <h1 className={styles.title}>Blog</h1>
+    </main>
+  )
+}
+```
+
+## Global CSS
+
+Create `app/globals.css` and import it in the root layout:
+
+```css app/globals.css
+body {
+  padding: 20px 20px 60px;
+  max-width: 680px;
+  margin: 0 auto;
+}
+```
+
+```tsx app/layout.tsx
+import './globals.css'
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  )
+}
+```
+
+## External stylesheets
+
+Import stylesheets from `node_modules` anywhere in the `app` directory:
+
+```tsx app/layout.tsx
+import 'bootstrap/dist/css/bootstrap.css'
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body className="container">{children}</body>
+    </html>
+  )
+}
+```
+
+## Sass
+
+Install `sass` and rename your CSS files to `.scss` or `.sass`:
+
+<CodeGroup>
+```bash npm
+npm install --save-dev sass
+```
+```bash pnpm
+pnpm add -D sass
+```
+</CodeGroup>
+
+```scss app/globals.scss
+$primary-color: #333;
+
+body {
+  color: $primary-color;
+}
+```
+
+## CSS ordering
+
+CSS order in production builds follows import order. To keep CSS ordering predictable:
+
+- Import global styles and Tailwind at the application root
+- Use CSS Modules for component-specific styles
+- Use a consistent naming convention: `<name>.module.css`
+- Avoid auto-sorting import linters (they can change CSS cascade order)
+
+<Tip>
+Use the `cssChunking` option in `next.config.js` to control how CSS is chunked in production builds.
+</Tip>

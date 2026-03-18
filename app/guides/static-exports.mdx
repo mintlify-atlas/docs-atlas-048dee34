@@ -1,0 +1,116 @@
+---
+title: "Static Exports"
+description: "Export your Next.js App Router application as a fully static site deployable to any static hosting service."
+---
+
+Next.js supports exporting your application as a static site (HTML, CSS, JS) that can be deployed to any server or CDN without a Node.js runtime.
+
+## Configuration
+
+Enable static export in `next.config.js`:
+
+```js next.config.js
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  output: 'export',
+  // Optional: Change the export directory (default: 'out')
+  // distDir: 'dist',
+}
+
+module.exports = nextConfig
+```
+
+Run `next build` to generate the static output in the `out/` directory:
+
+```bash
+npm run build
+```
+
+## Supported features
+
+| Feature | Supported |
+|---------|----------|
+| Server Components | Yes (rendered to static HTML) |
+| Client Components | Yes |
+| Static `generateStaticParams` | Yes |
+| Dynamic routes with `generateStaticParams` | Yes |
+| Image optimization (external loader) | Yes |
+| Route handlers (GET only) | Yes |
+| Static metadata | Yes |
+
+## Unsupported features
+
+<Warning>
+These features require a Node.js server and cannot be used with static exports:
+</Warning>
+
+| Feature | Why |
+|---------|-----|
+| Dynamic routes without `generateStaticParams` | Requires server-side rendering |
+| `cookies()` and `headers()` | Request-time APIs |
+| Server Actions (mutations) | Requires a server |
+| Streaming | Requires a server |
+| ISR (Incremental Static Regeneration) | Requires a server |
+| Image optimization (default loader) | Requires a server |
+| Middleware | Requires Edge runtime |
+
+## Dynamic routes
+
+For dynamic routes, you must provide all possible params with `generateStaticParams`:
+
+```tsx app/blog/[slug]/page.tsx
+export async function generateStaticParams() {
+  const posts = await fetchAllPosts()
+  return posts.map((post) => ({
+    slug: post.slug,
+  }))
+}
+
+export default async function BlogPost({
+  params,
+}: {
+  params: Promise<{ slug: string }>
+}) {
+  const { slug } = await params
+  const post = await fetchPost(slug)
+  return <article>{post.content}</article>
+}
+```
+
+## Image optimization
+
+For static exports, configure an image loader that doesn't require a server:
+
+```js next.config.js
+module.exports = {
+  output: 'export',
+  images: {
+    unoptimized: true,
+    // Or use a custom cloud-based loader:
+    loader: 'cloudinary',
+    path: 'https://res.cloudinary.com/your-account/',
+  },
+}
+```
+
+## Deploying static exports
+
+The `out/` directory contains plain HTML/CSS/JS files. Deploy to any static hosting:
+
+<CodeGroup>
+```bash Vercel
+npx vercel --prebuilt
+```
+```bash Netlify
+npx netlify deploy --dir=out --prod
+```
+```bash GitHub Pages
+# Push the out/ directory to gh-pages branch
+```
+</CodeGroup>
+
+For self-hosting, serve with any web server:
+
+```bash
+npx serve out
+```

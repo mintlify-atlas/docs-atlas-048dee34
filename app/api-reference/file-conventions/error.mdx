@@ -1,0 +1,186 @@
+---
+title: error.js
+description: API reference for the error.js file convention in the Next.js App Router.
+---
+
+The `error` file wraps a route segment and its nested children in a [React Error Boundary](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary). When an error throws within that boundary, the `error` component is shown as the fallback UI.
+
+<CodeGroup>
+```tsx title="app/dashboard/error.tsx"
+'use client' // Error boundaries must be Client Components
+
+import { useEffect } from 'react'
+
+export default function Error({
+  error,
+  unstable_retry,
+}: {
+  error: Error & { digest?: string }
+  unstable_retry: () => void
+}) {
+  useEffect(() => {
+    console.error(error)
+  }, [error])
+
+  return (
+    <div>
+      <h2>Something went wrong!</h2>
+      <button onClick={() => unstable_retry()}>Try again</button>
+    </div>
+  )
+}
+```
+
+```jsx title="app/dashboard/error.js"
+'use client' // Error boundaries must be Client Components
+
+import { useEffect } from 'react'
+
+export default function Error({ error, unstable_retry }) {
+  useEffect(() => {
+    console.error(error)
+  }, [error])
+
+  return (
+    <div>
+      <h2>Something went wrong!</h2>
+      <button onClick={() => unstable_retry()}>Try again</button>
+    </div>
+  )
+}
+```
+</CodeGroup>
+
+In the [component hierarchy](/app/getting-started/project-structure#component-hierarchy), `error.js` wraps `loading.js`, `not-found.js`, `page.js`, and nested `layout.js` files in an error boundary. It does **not** wrap `layout.js` or `template.js` in the same segment. To catch errors in the root layout, use `global-error.js`.
+
+<Warning>
+  Error boundaries must be [Client Components](/app/getting-started/server-and-client-components). Add the `'use client'` directive at the top of your `error.js` file.
+</Warning>
+
+## Reference
+
+### Props
+
+<ParamField path="error" type="Error & { digest?: string }" required>
+  An instance of an [`Error`](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Error) object forwarded to the Client Component.
+
+  <Note>
+    In **development**, the `Error` object is serialized and includes the original error `message` for easier debugging. In **production**, a generic message is shown to avoid leaking sensitive details. Use `error.digest` to match the error with server-side logs.
+  </Note>
+
+  - **`error.message`**: For Client Component errors, this is the original message. For Server Component errors, this is a generic message with an identifier.
+  - **`error.digest`**: An automatically generated hash of the thrown error, useful for correlating with server-side logs.
+</ParamField>
+
+<ParamField path="unstable_retry" type="() => void">
+  A function that re-fetches and re-renders the error boundary's contents. If successful, the fallback error component is replaced with the re-rendered content. Use this to allow users to recover from temporary errors.
+
+  ```tsx title="app/dashboard/error.tsx"
+  'use client'
+
+  export default function Error({
+    error,
+    unstable_retry,
+  }: {
+    error: Error & { digest?: string }
+    unstable_retry: () => void
+  }) {
+    return (
+      <div>
+        <h2>Something went wrong!</h2>
+        <button onClick={() => unstable_retry()}>Try again</button>
+      </div>
+    )
+  }
+  ```
+</ParamField>
+
+<ParamField path="reset" type="() => void">
+  Clears the error state and re-renders the error boundary's contents **without** re-fetching data from the server. In most cases, prefer `unstable_retry()` unless you have a specific reason to skip the server re-fetch.
+</ParamField>
+
+## Examples
+
+### Global Error (`global-error.js`)
+
+To handle errors in the root layout or template, create `app/global-error.js`. This file replaces the root layout when active, so it must define its own `<html>` and `<body>` tags.
+
+```tsx title="app/global-error.tsx"
+'use client' // Error boundaries must be Client Components
+
+export default function GlobalError({
+  error,
+  unstable_retry,
+}: {
+  error: Error & { digest?: string }
+  unstable_retry: () => void
+}) {
+  return (
+    <html>
+      <body>
+        <h2>Something went wrong!</h2>
+        <button onClick={() => unstable_retry()}>Try again</button>
+      </body>
+    </html>
+  )
+}
+```
+
+<Note>
+  Error boundaries must be Client Components, which means `metadata` and `generateMetadata` exports are **not** supported in `global-error.js`. As an alternative, use the React [`<title>`](https://react.dev/reference/react-dom/components/title) component.
+</Note>
+
+### Logging errors to an external service
+
+```tsx title="app/dashboard/error.tsx"
+'use client'
+
+import { useEffect } from 'react'
+
+export default function Error({
+  error,
+  unstable_retry,
+}: {
+  error: Error & { digest?: string }
+  unstable_retry: () => void
+}) {
+  useEffect(() => {
+    // Log to an error reporting service such as Sentry
+    logErrorToService(error)
+  }, [error])
+
+  return (
+    <div>
+      <h2>Something went wrong!</h2>
+      <p>Error ID: {error.digest}</p>
+      <button onClick={() => unstable_retry()}>Try again</button>
+    </div>
+  )
+}
+```
+
+### Bubbling errors to a parent boundary
+
+If you want an error to propagate to the parent error boundary, `throw` within the render of the error component.
+
+```tsx title="app/dashboard/error.tsx"
+'use client'
+
+export default function Error({
+  error,
+}: {
+  error: Error & { digest?: string }
+}) {
+  // Re-throw to let the parent boundary catch it
+  throw error
+}
+```
+
+## Version History
+
+| Version | Changes |
+| --- | --- |
+| `v16.2.0` | `unstable_retry` prop added. |
+| `v15.2.0` | `global-error` also displayed in development mode. |
+| `v13.1.0` | `global-error` introduced. |
+| `v13.0.0` | `error` introduced. |

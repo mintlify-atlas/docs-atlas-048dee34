@@ -1,0 +1,198 @@
+---
+title: cookies
+description: API reference for the cookies function to read and write HTTP cookies in Server Components and Server Functions.
+---
+
+`cookies` is an **async** function that allows you to read incoming request cookies in [Server Components](/app/getting-started/server-and-client-components), and read/write outgoing cookies in [Server Functions](/app/getting-started/mutating-data) or [Route Handlers](/app/api-reference/file-conventions/route).
+
+```tsx
+import { cookies } from 'next/headers'
+
+export default async function Page() {
+  const cookieStore = await cookies()
+  const theme = cookieStore.get('theme')
+  return '...'
+}
+```
+
+## Methods
+
+<ResponseField name="get(name)" type="{ name: string, value: string } | undefined">
+  Returns the cookie with the given name, or `undefined` if not found.
+
+  ```ts
+  const theme = cookieStore.get('theme')
+  // { name: 'theme', value: 'dark' }
+  ```
+</ResponseField>
+
+<ResponseField name="getAll()" type="Array<{ name: string, value: string }>">
+  Returns all cookies, or all cookies matching a given name.
+
+  ```ts
+  const all = cookieStore.getAll()
+  ```
+</ResponseField>
+
+<ResponseField name="has(name)" type="boolean">
+  Returns `true` if the cookie exists.
+
+  ```ts
+  const hasCookie = cookieStore.has('theme')
+  ```
+</ResponseField>
+
+<ResponseField name="set(name, value, options?)" type="void">
+  Sets a cookie. Only available in Server Functions and Route Handlers.
+
+  ```ts
+  cookieStore.set('name', 'lee')
+  cookieStore.set('name', 'lee', { secure: true })
+  cookieStore.set({ name: 'name', value: 'lee', httpOnly: true, path: '/' })
+  ```
+</ResponseField>
+
+<ResponseField name="delete(name)" type="void">
+  Deletes a cookie by name. Only available in Server Functions and Route Handlers.
+
+  ```ts
+  cookieStore.delete('name')
+  ```
+</ResponseField>
+
+<ResponseField name="toString()" type="string">
+  Returns a string representation of all cookies.
+</ResponseField>
+
+## Cookie Options
+
+When calling `set()`, the `options` object supports:
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `name` | `string` | Cookie name. |
+| `value` | `string` | Cookie value. |
+| `expires` | `Date` | Exact expiration date. |
+| `maxAge` | `number` | Lifetime in seconds. |
+| `domain` | `string` | Domain where the cookie is available. |
+| `path` | `string` | Path scope (default `'/'`). |
+| `secure` | `boolean` | Send only over HTTPS. |
+| `httpOnly` | `boolean` | Prevent client-side JavaScript access. |
+| `sameSite` | `boolean \| 'lax' \| 'strict' \| 'none'` | Cross-site request behavior. |
+| `priority` | `'low' \| 'medium' \| 'high'` | Cookie priority hint. |
+| `partitioned` | `boolean` | Partitioned cookie (CHIPS). |
+
+## Good to Know
+
+- `cookies` returns a **Promise** — use `async/await` or React's `use()` to access it.
+- In Next.js 14 and earlier, `cookies` was synchronous. Synchronous access still works in Next.js 15 for backwards compatibility but will be deprecated.
+- `cookies` is a Request-time API — using it opts the route into [dynamic rendering](/app/introduction).
+- `.set()` and `.delete()` can only be called in a Server Function or Route Handler.
+- HTTP does not allow setting cookies after streaming starts — use `.set()` in Server Functions or Route Handlers only.
+
+## Understanding Cookie Behavior in Server Components
+
+**Reading** cookies works in Server Components because the browser sends cookies in the HTTP request headers. **Setting** cookies is not supported during Server Component rendering — use a Server Function or Route Handler for mutations.
+
+## Examples
+
+### Getting a cookie
+
+```tsx
+import { cookies } from 'next/headers'
+
+export default async function Page() {
+  const cookieStore = await cookies()
+  const theme = cookieStore.get('theme')
+  return '...'
+}
+```
+
+### Getting all cookies
+
+```tsx
+import { cookies } from 'next/headers'
+
+export default async function Page() {
+  const cookieStore = await cookies()
+  return cookieStore.getAll().map((cookie) => (
+    <div key={cookie.name}>
+      <p>Name: {cookie.name}</p>
+      <p>Value: {cookie.value}</p>
+    </div>
+  ))
+}
+```
+
+### Setting a cookie
+
+```ts
+// app/actions.ts
+'use server'
+
+import { cookies } from 'next/headers'
+
+export async function create(data) {
+  const cookieStore = await cookies()
+  cookieStore.set('name', 'lee')
+  cookieStore.set('name', 'lee', { secure: true })
+  cookieStore.set({ name: 'name', value: 'lee', httpOnly: true, path: '/' })
+}
+```
+
+### Checking if a cookie exists
+
+```tsx
+import { cookies } from 'next/headers'
+
+export default async function Page() {
+  const cookieStore = await cookies()
+  const hasCookie = cookieStore.has('theme')
+  return '...'
+}
+```
+
+### Deleting cookies
+
+<Tabs>
+  <Tab title="delete()">
+    ```ts
+    'use server'
+    import { cookies } from 'next/headers'
+
+    export async function deleteCookie() {
+      const cookieStore = await cookies()
+      cookieStore.delete('name')
+    }
+    ```
+  </Tab>
+  <Tab title="Empty value">
+    ```ts
+    'use server'
+    import { cookies } from 'next/headers'
+
+    export async function deleteCookie() {
+      const cookieStore = await cookies()
+      cookieStore.set('name', '')
+    }
+    ```
+  </Tab>
+  <Tab title="maxAge: 0">
+    ```ts
+    'use server'
+    import { cookies } from 'next/headers'
+
+    export async function deleteCookie() {
+      const cookieStore = await cookies()
+      cookieStore.set('name', 'value', { maxAge: 0 })
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v15.0.0-RC` | `cookies` became async. Codemod available. |
+| `v13.0.0` | `cookies` introduced. |

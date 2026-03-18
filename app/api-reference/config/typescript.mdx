@@ -1,0 +1,220 @@
+---
+title: TypeScript
+description: Next.js provides a TypeScript-first development experience with built-in type checking, a custom IDE plugin, and globally available type helpers.
+---
+
+Next.js comes with built-in TypeScript support. It automatically installs the necessary packages and configures proper settings when you create a new project with `create-next-app`.
+
+To add TypeScript to an existing project, rename a file to `.ts` or `.tsx`, then run `next dev` or `next build`. Next.js installs the required dependencies and adds a `tsconfig.json` with recommended settings.
+
+## IDE Plugin
+
+Next.js includes a custom TypeScript plugin and type checker for VS Code and other editors that support the TypeScript language server. It provides:
+
+- Warnings for invalid [segment config option](/app/api-reference/config/next-config) values.
+- Available options and inline documentation.
+- Enforcement of correct `'use client'` directive usage.
+- Verification that client hooks (like `useState`) are only used in Client Components.
+
+To enable the plugin in VS Code:
+
+1. Open the Command Palette (`Ctrl/⌘` + `Shift` + `P`).
+2. Search for **"TypeScript: Select TypeScript Version"**.
+3. Select **"Use Workspace Version"**.
+
+## `next-env.d.ts`
+
+Next.js generates a `next-env.d.ts` file in your project root. This file references Next.js type definitions so TypeScript can recognize non-code imports (images, stylesheets) and Next.js-specific types.
+
+<Warning>
+  Do not edit `next-env.d.ts`. It is regenerated on every `next dev`, `next build`, or `next typegen` run. Add custom type declarations to a separate `.d.ts` file and include it in your `tsconfig.json`.
+</Warning>
+
+```json title="tsconfig.json"
+{
+  "include": [
+    "new-types.d.ts",
+    "next-env.d.ts",
+    ".next/types/**/*.ts",
+    "**/*.ts",
+    "**/*.tsx"
+  ],
+  "exclude": ["node_modules"]
+}
+```
+
+## Route-Aware Type Helpers
+
+Next.js generates global type helpers for App Router routes. These are available without imports after running `next dev`, `next build`, or `next typegen`:
+
+| Helper | Description |
+| --- | --- |
+| `PageProps<Route>` | Strongly typed `params` and `searchParams` for a page. |
+| `LayoutProps<Route>` | Strongly typed `params` and named parallel route slots for a layout. |
+| `RouteContext<Route>` | Strongly typed `params` for a route handler. |
+
+```tsx title="app/blog/[slug]/page.tsx"
+export default async function Page(props: PageProps<'/blog/[slug]'>) {
+  const { slug } = await props.params
+  return <h1>Post: {slug}</h1>
+}
+```
+
+## Statically Typed Links
+
+Next.js can statically type links to prevent typos and navigation errors. Enable the `typedRoutes` option:
+
+```ts title="next.config.ts"
+import type { NextConfig } from 'next'
+
+const nextConfig: NextConfig = {
+  typedRoutes: true,
+}
+
+export default nextConfig
+```
+
+With `typedRoutes` enabled:
+
+- `next/link`'s `href` prop is validated against all routes in your app.
+- `next/navigation` methods (`push`, `replace`, `prefetch`) are also validated.
+- TypeScript errors appear in your editor for invalid routes.
+
+```tsx title="app/example-client.tsx"
+'use client'
+
+import type { Route } from 'next'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+
+export default function Example() {
+  const router = useRouter()
+  const slug = 'nextjs'
+
+  return (
+    <>
+      {/* Valid routes — no error */}
+      <Link href="/about" />
+      <Link href={`/blog/${slug}`} />
+
+      {/* TypeScript error: '/aboot' is not a valid route */}
+      <Link href="/aboot" />
+
+      {/* For non-literal strings, cast to Route */}
+      <button onClick={() => router.push(('/blog/' + slug) as Route)}>
+        Go to blog
+      </button>
+    </>
+  )
+}
+```
+
+<Note>
+  Next.js generates a `.d.ts` file in `.next/types` containing all valid routes as `href` types. Make sure `.next/types/**/*.ts` is included in your `tsconfig.json`.
+</Note>
+
+## Type-Safe Environment Variables
+
+Enable IntelliSense for environment variables by setting `experimental.typedEnv`:
+
+```ts title="next.config.ts"
+import type { NextConfig } from 'next'
+
+const nextConfig: NextConfig = {
+  experimental: {
+    typedEnv: true,
+  },
+}
+
+export default nextConfig
+```
+
+Next.js generates a `.d.ts` file in `.next/types` with the types of loaded environment variables. If the same key appears in multiple `.env` files, it is deduplicated according to the [load order](/app/api-reference/config/environment-variables#environment-variable-load-order).
+
+## Configuration Options
+
+Configure TypeScript behavior in `next.config.ts` under the `typescript` key:
+
+```ts title="next.config.ts"
+import type { NextConfig } from 'next'
+
+const nextConfig: NextConfig = {
+  typescript: {
+    ignoreBuildErrors: false,
+    tsconfigPath: 'tsconfig.json',
+  },
+}
+
+export default nextConfig
+```
+
+<ParamField path="typescript.ignoreBuildErrors" type="boolean" default="false">
+  When `true`, Next.js will **not** fail the production build (`next build`) when TypeScript errors are present. Use this only if you run type checking separately in your CI pipeline.
+
+  <Warning>
+    Enabling `ignoreBuildErrors` is dangerous. Ensure you run `tsc --noEmit` in your pipeline to catch errors before deploying.
+  </Warning>
+</ParamField>
+
+<ParamField path="typescript.tsconfigPath" type="string" default="'tsconfig.json'">
+  Path to a custom TypeScript configuration file. Useful in monorepos where you want a different config for production builds.
+
+  ```ts title="next.config.ts"
+  import type { NextConfig } from 'next'
+
+  const isProd = process.env.NODE_ENV === 'production'
+
+  const nextConfig: NextConfig = {
+    typescript: {
+      tsconfigPath: isProd ? 'tsconfig.build.json' : 'tsconfig.json',
+    },
+  }
+
+  export default nextConfig
+  ```
+</ParamField>
+
+## Custom `tsconfig.json` Path for `next.config.ts`
+
+When using TypeScript for the config file itself, Next.js supports native ESM in `next.config.ts` on Node.js v22.10.0+.
+
+```ts title="next.config.ts"
+import type { NextConfig } from 'next'
+
+const nextConfig: NextConfig = {
+  /* config options */
+}
+
+export default nextConfig
+```
+
+For CommonJS projects that need top-level `await` or dynamic `import()`, use `next.config.mts`:
+
+```ts title="next.config.mts"
+import type { NextConfig } from 'next'
+
+const flags = await import('./flags.js').then((m) => m.default ?? m)
+
+const nextConfig: NextConfig = {
+  typedRoutes: Boolean(flags?.typedRoutes),
+}
+
+export default nextConfig
+```
+
+## Async Server Components
+
+To use `async` Server Components with TypeScript, ensure you are using TypeScript `5.1.3` or higher and `@types/react` `18.2.8` or higher. Older versions may show a `'Promise<Element>' is not a valid JSX element` error.
+
+## Incremental Type Checking
+
+Since `v10.2.1`, Next.js supports [incremental type checking](https://www.typescriptlang.org/tsconfig#incremental) when enabled in your `tsconfig.json`. This can speed up type checking in larger applications.
+
+## Version History
+
+| Version | Changes |
+| --- | --- |
+| `v15.0.0` | `next.config.ts` support for TypeScript config files. |
+| `v13.2.0` | Statically typed links available in beta. |
+| `v12.0.0` | SWC used by default to compile TypeScript and TSX. |
+| `v10.2.1` | Incremental type checking support added. |

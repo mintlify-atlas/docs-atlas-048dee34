@@ -1,0 +1,157 @@
+---
+title: useRouter
+description: API reference for the useRouter hook for programmatic client-side navigation.
+---
+
+`useRouter` is a Client Component hook that allows you to programmatically navigate between routes.
+
+<Note>
+  Prefer the [`<Link>` component](/app/api-reference/components/link) for navigation unless you have a specific requirement for `useRouter`.
+</Note>
+
+```tsx
+'use client'
+
+import { useRouter } from 'next/navigation'
+
+export default function Page() {
+  const router = useRouter()
+
+  return (
+    <button type="button" onClick={() => router.push('/dashboard')}>
+      Dashboard
+    </button>
+  )
+}
+```
+
+## Methods
+
+<ResponseField name="router.push(href, options?)" type="void">
+  Navigate to a new URL and push a new entry onto the browser history stack.
+
+  | Option | Type | Description |
+  |--------|------|-------------|
+  | `scroll` | `boolean` | Scroll to top after navigation (default `true`). |
+  | `transitionTypes` | `string[]` | Passed to `React.addTransitionType` for `<ViewTransition>` animations. |
+</ResponseField>
+
+<ResponseField name="router.replace(href, options?)" type="void">
+  Navigate to a new URL and replace the current history entry (no new history entry added).
+
+  | Option | Type | Description |
+  |--------|------|-------------|
+  | `scroll` | `boolean` | Scroll to top after navigation (default `true`). |
+  | `transitionTypes` | `string[]` | Passed to `React.addTransitionType`. |
+</ResponseField>
+
+<ResponseField name="router.refresh()" type="void">
+  Refresh the current route by making a new request to the server. Re-fetches data and re-renders Server Components. The client merges the updated payload without losing client-side React state (e.g. `useState`) or browser state (e.g. scroll position).
+
+  <Note>This clears the Client Cache for the current route but does **not** invalidate the server-side cache. Use `revalidatePath` or `revalidateTag` for server cache invalidation.</Note>
+</ResponseField>
+
+<ResponseField name="router.prefetch(href, options?)" type="void">
+  Prefetch the given route for faster client-side transitions.
+
+  | Option | Type | Description |
+  |--------|------|-------------|
+  | `onInvalidate` | `() => void` | Callback invoked when prefetched data becomes stale. |
+</ResponseField>
+
+<ResponseField name="router.back()" type="void">
+  Navigate back to the previous page in the browser history stack.
+</ResponseField>
+
+<ResponseField name="router.forward()" type="void">
+  Navigate forward to the next page in the browser history stack.
+</ResponseField>
+
+## Good to Know
+
+- Never send untrusted or unsanitized URLs to `router.push` or `router.replace` — this can introduce XSS vulnerabilities.
+- `<Link>` automatically prefetches routes in the viewport. `router.prefetch` gives you manual control.
+- `router.refresh()` re-renders Server Components. If `cookies` or `headers` change on the server, the refreshed response may differ.
+
+## Examples
+
+### Programmatic navigation
+
+```tsx
+'use client'
+
+import { useRouter } from 'next/navigation'
+
+export default function Page() {
+  const router = useRouter()
+
+  return (
+    <button onClick={() => router.push('/dashboard', { scroll: false })}>
+      Dashboard
+    </button>
+  )
+}
+```
+
+### Listening for route changes
+
+Compose `usePathname` and `useSearchParams` to react to navigation:
+
+```tsx
+'use client'
+
+import { useEffect } from 'react'
+import { usePathname, useSearchParams } from 'next/navigation'
+
+export function NavigationEvents() {
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+
+  useEffect(() => {
+    const url = `${pathname}?${searchParams}`
+    console.log('Route changed to:', url)
+  }, [pathname, searchParams])
+
+  return null
+}
+```
+
+```tsx
+// app/layout.tsx
+import { Suspense } from 'react'
+import { NavigationEvents } from './components/navigation-events'
+
+export default function Layout({ children }) {
+  return (
+    <html lang="en">
+      <body>
+        {children}
+        <Suspense fallback={null}>
+          <NavigationEvents />
+        </Suspense>
+      </body>
+    </html>
+  )
+}
+```
+
+<Note>
+  Wrap `NavigationEvents` in `<Suspense>` because `useSearchParams` causes client-side rendering up to the nearest Suspense boundary during prerendering.
+</Note>
+
+## Migrating from `next/router`
+
+| Old (`next/router`) | New (`next/navigation`) |
+|---------------------|--------------------------|
+| `router.pathname` | [`usePathname()`](/app/api-reference/functions/use-pathname) |
+| `router.query` | [`useSearchParams()`](/app/api-reference/functions/use-search-params) |
+| `router.events` | `usePathname` + `useSearchParams` in a `useEffect` |
+
+Import from `next/navigation`, not `next/router`, in the App Router.
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v15.4.0` | Optional `onInvalidate` callback for `router.prefetch`. |
+| `v13.0.0` | `useRouter` from `next/navigation` introduced. |

@@ -1,0 +1,90 @@
+---
+title: template.js
+description: API reference for the template.js file convention in the Next.js App Router.
+---
+
+A `template` file is similar to a [`layout`](/app/api-reference/file-conventions/layout) in that it wraps child layouts and pages. Unlike layouts, which persist across routes and maintain state, templates are given a **unique key**, meaning child Client Components **reset their state** on navigation.
+
+<CodeGroup>
+```tsx title="app/template.tsx"
+export default function Template({ children }: { children: React.ReactNode }) {
+  return <div>{children}</div>
+}
+```
+
+```jsx title="app/template.js"
+export default function Template({ children }) {
+  return <div>{children}</div>
+}
+```
+</CodeGroup>
+
+In the [component hierarchy](/app/getting-started/project-structure#component-hierarchy), `template.js` renders between `layout.js` and `error.js`. It wraps `error.js`, `loading.js`, `not-found.js`, and `page.js`, but does **not** wrap `layout.js` in the same segment.
+
+The rendered output looks like this:
+
+```jsx
+<Layout>
+  {/* The template gets a unique key per navigation */}
+  <Template key={routeParam}>{children}</Template>
+</Layout>
+```
+
+## When to use templates vs. layouts
+
+Use templates when you need:
+
+- **`useEffect` re-synchronization on navigation** — effects in Client Components inside a template re-run when navigating between routes.
+- **State reset on navigation** — e.g., an input field or form that should be cleared when moving to a new route.
+- **Suspense fallback behavior on every navigation** — Suspense boundaries inside layouts only show a fallback on first load, while templates show the fallback on every navigation.
+
+## Reference
+
+### Props
+
+<ParamField path="children" type="React.ReactNode" required>
+  The child layout or page nested inside this template. Automatically provided by Next.js.
+</ParamField>
+
+## Behavior
+
+| Behavior | Details |
+| --- | --- |
+| **Server Components** | Templates are Server Components by default. |
+| **Unique key** | Templates receive a unique key based on their segment level. They remount when that segment (including its dynamic params) changes. |
+| **State reset** | Any Client Component inside a template resets its state on navigation. |
+| **Effect re-run** | `useEffect` and other effects re-synchronize because the component remounts. |
+| **DOM reset** | DOM elements inside the template are fully recreated. |
+
+### Navigation and Remounting
+
+Templates remount when the route segment at their level changes. Navigations within **deeper** segments do not remount higher-level templates. Search parameter changes do **not** trigger a remount.
+
+Given this project structure:
+
+```
+app/
+├── about/
+│   └── page.tsx
+├── blog/
+│   ├── [slug]/
+│   │   └── page.tsx
+│   ├── page.tsx
+│   └── template.tsx
+├── layout.tsx
+├── page.tsx
+└── template.tsx
+```
+
+| Navigation | Root template remounts? | Blog template remounts? |
+| --- | --- | --- |
+| `/` → `/about` | Yes (first segment changed) | N/A |
+| `/about` → `/blog` | Yes | Yes (newly mounted) |
+| `/blog` → `/blog/first-post` | No | Yes (child segment changed) |
+| `/blog/first-post` → `/blog/second-post` | No | Yes (child segment changed) |
+
+## Version History
+
+| Version | Changes |
+| --- | --- |
+| `v13.0.0` | `template` introduced. |

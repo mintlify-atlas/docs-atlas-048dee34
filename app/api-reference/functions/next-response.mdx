@@ -1,0 +1,136 @@
+---
+title: NextResponse
+description: API reference for NextResponse, which extends the Web Response API with redirect, rewrite, and cookie utilities.
+---
+
+`NextResponse` extends the native [Web `Response` API](https://developer.mozilla.org/docs/Web/API/Response) with convenience methods for redirects, rewrites, and cookie management.
+
+It is primarily used in [Proxy](/app/api-reference/file-conventions/middleware) and [Route Handlers](/app/api-reference/file-conventions/route).
+
+```ts
+import { NextResponse } from 'next/server'
+```
+
+## `cookies`
+
+Read or mutate cookies on the response.
+
+### Methods
+
+<ResponseField name="response.cookies.set(name, value)" type="void">
+  Sets a cookie on the response.
+
+  ```ts
+  let response = NextResponse.next()
+  response.cookies.set('show-banner', 'false')
+  return response
+  ```
+</ResponseField>
+
+<ResponseField name="response.cookies.get(name)" type="{ name: string, value: string } | undefined">
+  Returns the cookie with the given name, or `undefined`.
+
+  ```ts
+  response.cookies.get('show-banner')
+  ```
+</ResponseField>
+
+<ResponseField name="response.cookies.getAll(name?)" type="Array<{ name: string, value: string }>">
+  Returns all cookies matching the name, or all cookies.
+
+  ```ts
+  response.cookies.getAll('experiments')
+  response.cookies.getAll()
+  ```
+</ResponseField>
+
+<ResponseField name="response.cookies.has(name)" type="boolean">
+  Returns `true` if the cookie exists.
+
+  ```ts
+  response.cookies.has('experiments')
+  ```
+</ResponseField>
+
+<ResponseField name="response.cookies.delete(name)" type="boolean">
+  Deletes a cookie. Returns `true` if deleted.
+
+  ```ts
+  response.cookies.delete('experiments')
+  ```
+</ResponseField>
+
+## Static Methods
+
+### `NextResponse.json(body, init?)`
+
+Produces a response with a JSON body.
+
+```ts
+import { NextResponse } from 'next/server'
+
+export async function GET(request: Request) {
+  return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
+}
+```
+
+### `NextResponse.redirect(url, init?)`
+
+Produces a redirect response to the given URL.
+
+```ts
+import { NextResponse } from 'next/server'
+
+// Simple redirect
+return NextResponse.redirect(new URL('/new', request.url))
+
+// With search params
+const loginUrl = new URL('/login', request.url)
+loginUrl.searchParams.set('from', request.nextUrl.pathname)
+return NextResponse.redirect(loginUrl)
+```
+
+### `NextResponse.rewrite(url, init?)`
+
+Rewrites (proxies) the given URL while preserving the original URL in the browser.
+
+```ts
+import { NextResponse } from 'next/server'
+
+// Browser shows /about, but the response comes from /proxy
+return NextResponse.rewrite(new URL('/proxy', request.url))
+```
+
+### `NextResponse.next(init?)`
+
+Continues routing. Useful for Proxy to pass through with optional header modifications.
+
+```ts
+import { NextResponse } from 'next/server'
+
+// Pass through without modification
+return NextResponse.next()
+
+// Inject headers upstream (to be read by the target page/action)
+const newHeaders = new Headers(request.headers)
+newHeaders.set('x-user-id', '123')
+return NextResponse.next({
+  request: { headers: newHeaders },
+})
+```
+
+<Warning>
+  Use `NextResponse.next({ request: { headers } })` to forward headers **upstream** (to the target route). Do NOT use `NextResponse.next({ headers })` to send headers to the client — this can override `Content-Type` and break Server Actions or streaming.
+
+  Avoid blindly forwarding all incoming request headers, as this can leak sensitive data. Use an allow-list:
+
+  ```ts
+  const forwarded = new Headers()
+  for (const [name, value] of request.headers) {
+    if (!name.startsWith('x-') && name !== 'authorization' && name !== 'cookie') {
+      forwarded.set(name, value)
+    }
+  }
+  return NextResponse.next({ request: { headers: forwarded } })
+  ```
+</Warning>

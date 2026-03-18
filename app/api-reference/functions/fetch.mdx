@@ -1,0 +1,104 @@
+---
+title: fetch
+description: API reference for the extended fetch function with server-side caching and revalidation.
+---
+
+Next.js extends the native [Web `fetch()` API](https://developer.mozilla.org/docs/Web/API/Fetch_API) to let each server-side request configure its own caching and revalidation semantics.
+
+```tsx
+export default async function Page() {
+  const data = await fetch('https://api.vercel.app/blog')
+  const posts = await data.json()
+  return (
+    <ul>
+      {posts.map((post) => (
+        <li key={post.id}>{post.title}</li>
+      ))}
+    </ul>
+  )
+}
+```
+
+## Options
+
+### `options.cache`
+
+<ParamField path="cache" type="'force-cache' | 'no-store'">
+  Controls how the request interacts with Next.js's server-side cache.
+
+  ```ts
+  fetch('https://...', { cache: 'force-cache' | 'no-store' })
+  ```
+
+  | Value | Behavior |
+  |-------|----------|
+  | *(default — auto no cache)* | Fetches fresh on every request in development; fetches once during `next build` for static routes. Fetches on every request if Request-time APIs are detected. |
+  | `'no-store'` | Always fetches from the remote server, even without Request-time APIs. |
+  | `'force-cache'` | Uses the server-side cache if available and fresh; fetches and caches otherwise. |
+</ParamField>
+
+### `options.next.revalidate`
+
+<ParamField path="next.revalidate" type="false | 0 | number">
+  Sets the cache lifetime in seconds.
+
+  ```ts
+  fetch('https://...', { next: { revalidate: 3600 } })
+  ```
+
+  | Value | Behavior |
+  |-------|----------|
+  | `false` | Cache indefinitely (equivalent to `revalidate: Infinity`). |
+  | `0` | Do not cache. |
+  | `number` | Cache for at most `n` seconds. |
+
+  <Note>
+    If two `fetch` requests for the same URL in the same route have different `revalidate` values, the lower value wins.
+  </Note>
+</ParamField>
+
+### `options.next.tags`
+
+<ParamField path="next.tags" type="string[]">
+  Tags to associate with the cached response. Use [`revalidateTag`](/app/api-reference/functions/revalidate-tag) to invalidate on demand.
+
+  ```ts
+  fetch('https://...', { next: { tags: ['collection'] } })
+  ```
+
+  - Max tag length: 256 characters
+  - Max tags per request: 128
+</ParamField>
+
+## Memoization
+
+`GET` fetch requests with the same URL and options are automatically **memoized** during a single server render pass. If the same URL is fetched in multiple Server Components, layouts, pages, or `generateStaticParams`, Next.js executes it once and shares the result.
+
+To opt out of memoization, pass an `AbortController` signal:
+
+```ts
+const { signal } = new AbortController()
+fetch(url, { signal })
+```
+
+<Note>
+  Memoization does not apply to Route Handlers, as they are not part of the React component tree.
+</Note>
+
+## Troubleshooting
+
+### Stale data in development with HMR
+
+Next.js caches `fetch` responses across Hot Module Replacement (HMR) in development for performance. This applies to `auto no cache` and `cache: 'no-store'` requests. The cache clears on navigation or full-page reload.
+
+See [`serverComponentsHmrCache`](/app/api-reference/config/next-config) to configure this behavior.
+
+### `cache-control: no-cache` in development
+
+When a browser sends `cache-control: no-cache` (e.g., during a hard refresh), Next.js ignores `options.cache`, `options.next.revalidate`, and `options.next.tags` and serves the request fresh.
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v13.0.0` | `fetch` with Next.js caching extensions introduced. |

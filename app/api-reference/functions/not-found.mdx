@@ -1,0 +1,85 @@
+---
+title: notFound
+description: API reference for the notFound function to render the not-found UI within a route segment.
+---
+
+The `notFound` function renders the [`not-found` file](/app/api-reference/file-conventions/not-found) within a route segment and injects a `<meta name="robots" content="noindex" />` tag to prevent search engine indexing of the 404 page.
+
+```tsx
+import { notFound } from 'next/navigation'
+
+async function fetchUser(id) {
+  const res = await fetch('https://...')
+  if (!res.ok) return undefined
+  return res.json()
+}
+
+export default async function Profile({ params }) {
+  const { id } = await params
+  const user = await fetchUser(id)
+
+  if (!user) {
+    notFound()
+  }
+
+  // ...
+}
+```
+
+## Reference
+
+```ts
+notFound(): never
+```
+
+`notFound` takes no parameters and returns `never` (TypeScript). You do not need to write `return notFound()`.
+
+## Behavior
+
+- Invoking `notFound()` throws a `NEXT_HTTP_ERROR_FALLBACK;404` error, terminating rendering of the current route segment.
+- If a `not-found.tsx` file is present in the segment (or any parent segment), Next.js renders it as the UI.
+- If no `not-found.tsx` is found, Next.js renders a default 404 page.
+
+<Note>
+  Create a `not-found.tsx` file in the appropriate segment to provide a custom 404 experience.
+</Note>
+
+## Example
+
+```tsx
+// app/user/[id]/page.tsx
+import { notFound } from 'next/navigation'
+
+export default async function Profile({ params }) {
+  const { id } = await params
+  const user = await db.user.findUnique({ where: { id } })
+
+  if (!user) {
+    notFound()
+  }
+
+  return (
+    <div>
+      <h1>{user.name}</h1>
+    </div>
+  )
+}
+```
+
+```tsx
+// app/user/[id]/not-found.tsx
+export default function NotFound() {
+  return (
+    <div>
+      <h2>User Not Found</h2>
+      <p>The user you are looking for does not exist.</p>
+    </div>
+  )
+}
+```
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v13.0.0` | `notFound` introduced. |

@@ -1,0 +1,125 @@
+---
+title: "Incremental Static Regeneration"
+description: "Learn how to use Incremental Static Regeneration (ISR) in Next.js to update static pages after deployment without rebuilding the entire site."
+---
+
+Incremental Static Regeneration (ISR) lets you create or update static pages after your site is built, without redeploying everything.
+
+## Time-based revalidation
+
+Add a `revalidate` option to `fetch` calls to automatically refresh data after a given time:
+
+```tsx app/blog/page.tsx
+export default async function BlogPage() {
+  // Revalidate this data at most every hour
+  const posts = await fetch('https://api.example.com/posts', {
+    next: { revalidate: 3600 }, // seconds
+  }).then((r) => r.json())
+
+  return (
+    <ul>
+      {posts.map((post) => (
+        <li key={post.id}>{post.title}</li>
+      ))}
+    </ul>
+  )
+}
+```
+
+Alternatively, set `revalidate` at the route segment level:
+
+```tsx app/blog/page.tsx
+export const revalidate = 3600 // revalidate at most every hour
+
+export default async function Page() {
+  const data = await fetch('https://api.example.com/data')
+  // ...
+}
+```
+
+## On-demand revalidation
+
+Revalidate specific pages or tags programmatically — useful for CMS webhooks:
+
+### Revalidate by tag
+
+```tsx app/blog/[slug]/page.tsx
+export default async function BlogPost({ params }) {
+  const { slug } = await params
+  const post = await fetch(`https://api.example.com/posts/${slug}`, {
+    next: { tags: ['posts', `post-${slug}`] },
+  }).then((r) => r.json())
+
+  return <article>{post.content}</article>
+}
+```
+
+Trigger revalidation in a Route Handler:
+
+```ts app/api/revalidate/route.ts
+import { revalidateTag } from 'next/cache'
+import { NextRequest } from 'next/server'
+
+export async function POST(request: NextRequest) {
+  const secret = request.nextUrl.searchParams.get('secret')
+
+  if (secret !== process.env.REVALIDATION_SECRET) {
+    return Response.json({ message: 'Invalid secret' }, { status: 401 })
+  }
+
+  const { tag } = await request.json()
+  revalidateTag(tag)
+
+  return Response.json({ revalidated: true, now: Date.now() })
+}
+```
+
+### Revalidate by path
+
+```ts app/api/revalidate/route.ts
+import { revalidatePath } from 'next/cache'
+
+export async function POST(request: Request) {
+  const { path } = await request.json()
+  revalidatePath(path)
+  return Response.json({ revalidated: true })
+}
+```
+
+## Cache behavior
+
+When a page is requested after the revalidation window expires:
+
+1. The cached (stale) page is served immediately
+2. Next.js triggers a background regeneration
+3. The new page replaces the cache for subsequent requests
+
+This is a "stale-while-revalidate" strategy — users always get fast responses.
+
+## Dynamic routes with ISR
+
+Use `generateStaticParams` to pre-render the most popular pages and let others be generated on demand:
+
+```tsx app/blog/[slug]/page.tsx
+export async function generateStaticParams() {
+  // Pre-render only the top 10 posts at build time
+  const posts = await fetch('https://api.example.com/posts?limit=10').then((r) =>
+    r.json()
+  )
+  return posts.map((post: { slug: string }) => ({ slug: post.slug }))
+}
+
+// Other slugs will be generated on first request
+export const dynamicParams = true // default
+
+export default async function BlogPost({ params }) {
+  const { slug } = await params
+  const post = await fetch(`https://api.example.com/posts/${slug}`, {
+    next: { revalidate: 3600 },
+  }).then((r) => r.json())
+
+  return <article>{post.content}</article>
+}
+```
+
+Set `dynamicParams = false` to return 404 for paths not in `generateStaticParams`.

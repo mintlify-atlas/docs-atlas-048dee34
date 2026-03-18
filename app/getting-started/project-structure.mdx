@@ -1,0 +1,219 @@
+---
+title: Project Structure
+description: An overview of all folder and file conventions in Next.js, and recommendations for organizing your project.
+---
+
+This page provides an overview of all the folder and file conventions in Next.js, and recommendations for organizing your project.
+
+## Folder and file conventions
+
+### Top-level folders
+
+Top-level folders organize your application code and static assets.
+
+| Folder | Description |
+| --- | --- |
+| [`app`](/app) | App Router |
+| [`pages`](/pages/building/routing) | Pages Router |
+| [`public`](/app/api-reference/overview) | Static assets to be served |
+| [`src`](/app/api-reference/overview) | Optional application source folder |
+
+### Top-level files
+
+Top-level files configure your application, manage dependencies, and define environment variables.
+
+| File | Description |
+| --- | --- |
+| [`next.config.js`](/app/api-reference/config/next-config) | Configuration file for Next.js |
+| `package.json` | Project dependencies and scripts |
+| [`instrumentation.ts`](/app/guides/open-telemetry) | OpenTelemetry and Instrumentation file |
+| [`.env`](/app/guides/environment-variables) | Environment variables |
+| [`.env.local`](/app/guides/environment-variables) | Local environment variables |
+| [`.env.production`](/app/guides/environment-variables) | Production environment variables |
+| [`.env.development`](/app/guides/environment-variables) | Development environment variables |
+| [`eslint.config.mjs`](/app/api-reference/config/eslint) | ESLint configuration |
+| `.gitignore` | Git files and folders to ignore |
+| [`next-env.d.ts`](/app/api-reference/config/typescript#next-envdts) | TypeScript declaration file for Next.js |
+| `tsconfig.json` | TypeScript configuration |
+| `jsconfig.json` | JavaScript configuration |
+
+### Routing files
+
+Add `page` to expose a route, `layout` for shared UI, `loading` for skeletons, `error` for error boundaries, and `route` for APIs.
+
+| File | Extensions | Description |
+| --- | --- | --- |
+| [`layout`](/app/api-reference/file-conventions/layout) | `.js` `.jsx` `.tsx` | Layout |
+| [`page`](/app/api-reference/file-conventions/page) | `.js` `.jsx` `.tsx` | Page |
+| [`loading`](/app/api-reference/file-conventions/loading) | `.js` `.jsx` `.tsx` | Loading UI |
+| [`not-found`](/app/api-reference/file-conventions/not-found) | `.js` `.jsx` `.tsx` | Not found UI |
+| [`error`](/app/api-reference/file-conventions/error) | `.js` `.jsx` `.tsx` | Error UI |
+| [`global-error`](/app/api-reference/file-conventions/error#global-error) | `.js` `.jsx` `.tsx` | Global error UI |
+| [`route`](/app/api-reference/file-conventions/route) | `.js` `.ts` | API endpoint |
+| [`template`](/app/api-reference/file-conventions/template) | `.js` `.jsx` `.tsx` | Re-rendered layout |
+| [`default`](/app/api-reference/file-conventions/default) | `.js` `.jsx` `.tsx` | Parallel route fallback page |
+
+### Nested routes
+
+Folders define URL segments. Nesting folders nests route segments. A route becomes publicly accessible when a `page` or `route` file is added.
+
+| Path | URL | Notes |
+| --- | --- | --- |
+| `app/layout.tsx` | — | Root layout, wraps all routes |
+| `app/blog/layout.tsx` | — | Wraps `/blog` and descendants |
+| `app/page.tsx` | `/` | Public route |
+| `app/blog/page.tsx` | `/blog` | Public route |
+| `app/blog/authors/page.tsx` | `/blog/authors` | Public route |
+
+### Dynamic routes
+
+Parameterize segments with square brackets. Use `[segment]` for a single param, `[...segment]` for catch-all, and `[[...segment]]` for optional catch-all.
+
+| Path | URL pattern |
+| --- | --- |
+| `app/blog/[slug]/page.tsx` | `/blog/my-first-post` |
+| `app/shop/[...slug]/page.tsx` | `/shop/clothing`, `/shop/clothing/shirts` |
+| `app/docs/[[...slug]]/page.tsx` | `/docs`, `/docs/layouts-and-pages` |
+
+### Route groups and private folders
+
+| Path | URL | Notes |
+| --- | --- | --- |
+| `app/(marketing)/page.tsx` | `/` | Group omitted from URL |
+| `app/(shop)/cart/page.tsx` | `/cart` | Share layouts within `(shop)` |
+| `app/blog/_components/Post.tsx` | — | Not routable; safe for UI utilities |
+| `app/blog/_lib/data.ts` | — | Not routable; safe for utils |
+
+### Parallel and Intercepted Routes
+
+| Pattern | Meaning | Typical use case |
+| --- | --- | --- |
+| [`@folder`](/app/api-reference/file-conventions/layout) | Named slot | Sidebar + main content |
+| [`(.)folder`](/app/api-reference/file-conventions/route) | Intercept same level | Preview sibling route in a modal |
+| [`(..)folder`](/app/api-reference/file-conventions/route) | Intercept parent | Open a child of the parent as an overlay |
+| [`(...)folder`](/app/api-reference/file-conventions/route) | Intercept from root | Show arbitrary route in current view |
+
+### Metadata file conventions
+
+#### App icons
+
+| File | Extensions | Description |
+| --- | --- | --- |
+| [`favicon`](/app/api-reference/file-conventions/metadata) | `.ico` | Favicon file |
+| [`icon`](/app/api-reference/file-conventions/metadata) | `.ico` `.jpg` `.jpeg` `.png` `.svg` | App icon file |
+| [`apple-icon`](/app/api-reference/file-conventions/metadata) | `.jpg` `.jpeg` `.png` | Apple app icon |
+
+#### Open Graph and Twitter images
+
+| File | Extensions | Description |
+| --- | --- | --- |
+| [`opengraph-image`](/app/api-reference/file-conventions/metadata) | `.jpg` `.jpeg` `.png` `.gif` | Open Graph image |
+| [`twitter-image`](/app/api-reference/file-conventions/metadata) | `.jpg` `.jpeg` `.png` `.gif` | Twitter image |
+
+#### SEO
+
+| File | Extensions | Description |
+| --- | --- | --- |
+| [`sitemap`](/app/api-reference/file-conventions/metadata) | `.xml` `.js` `.ts` | Sitemap |
+| [`robots`](/app/api-reference/file-conventions/metadata) | `.txt` `.js` `.ts` | Robots file |
+
+## Organizing your project
+
+Next.js is **unopinionated** about how you organize project files, but provides several features to help.
+
+### Component hierarchy
+
+The components defined in special files are rendered in a specific hierarchy:
+
+1. `layout.js`
+2. `template.js`
+3. `error.js` (React error boundary)
+4. `loading.js` (React suspense boundary)
+5. `not-found.js` (React error boundary for "not found" UI)
+6. `page.js` or nested `layout.js`
+
+Components are rendered recursively in nested routes — the components of a route segment are nested **inside** the components of its parent segment.
+
+### Colocation
+
+Project files can be safely colocated inside route segments in the `app` directory. Only the content returned by `page.js` or `route.js` is sent to the client — other files in a segment are not routable.
+
+### Private folders
+
+Prefix a folder with an underscore (`_folderName`) to mark it as a private implementation detail that should not be considered by the routing system.
+
+Useful for:
+- Separating UI logic from routing logic
+- Consistently organizing internal files across the project
+- Avoiding naming conflicts with future Next.js file conventions
+
+### Route groups
+
+Wrap a folder in parentheses (`(folderName)`) to create a route group. The folder name is omitted from the URL path but can be used to apply different layouts to different subsets of routes.
+
+Route groups are useful for:
+- Organizing routes by site section, intent, or team
+- Enabling nested layouts in the same route segment
+- Creating multiple root layouts
+
+### `src` folder
+
+Next.js supports storing application code (including `app`) inside an optional [`src` folder](/app/api-reference/overview). This separates application code from project configuration files.
+
+## Project organization strategies
+
+### Store project files outside of `app`
+
+Store all application code in shared folders in the **root of your project** and keep `app` purely for routing:
+
+```
+├── app/
+│   ├── layout.tsx
+│   └── page.tsx
+├── components/
+├── lib/
+└── styles/
+```
+
+### Store project files inside `app`
+
+Store all application code in shared folders inside the **root of `app`**:
+
+```
+└── app/
+    ├── _components/
+    ├── _lib/
+    ├── layout.tsx
+    └── page.tsx
+```
+
+### Split project files by feature or route
+
+Store globally shared code in the root `app` directory and split more specific code into the route segments that use it:
+
+```
+└── app/
+    ├── _components/        # Shared components
+    ├── layout.tsx
+    ├── page.tsx
+    └── blog/
+        ├── _components/    # Blog-specific components
+        ├── layout.tsx
+        └── [slug]/
+            └── page.tsx
+```
+
+### Creating multiple root layouts
+
+Remove the top-level `layout.js` and add a `layout.js` inside each route group. Each root layout must include `<html>` and `<body>` tags:
+
+```
+└── app/
+    ├── (marketing)/
+    │   ├── layout.tsx    # Marketing root layout
+    │   └── page.tsx
+    └── (shop)/
+        ├── layout.tsx    # Shop root layout
+        └── cart/
+            └── page.tsx
+```

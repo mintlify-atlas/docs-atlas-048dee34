@@ -1,0 +1,188 @@
+---
+title: "Testing"
+description: "Learn how to set up testing in your Next.js App Router project with Jest, Vitest, React Testing Library, and Playwright."
+---
+
+Next.js works with several popular testing frameworks. This guide covers the most common setups.
+
+## Jest and React Testing Library
+
+Jest is the most popular unit/integration testing framework for Next.js.
+
+<Steps>
+  <Step title="Install dependencies">
+    <CodeGroup>
+    ```bash npm
+    npm install -D jest jest-environment-jsdom @testing-library/react @testing-library/dom @testing-library/jest-dom ts-jest
+    ```
+    ```bash pnpm
+    pnpm add -D jest jest-environment-jsdom @testing-library/react @testing-library/dom @testing-library/jest-dom ts-jest
+    ```
+    </CodeGroup>
+  </Step>
+  <Step title="Create jest.config.ts">
+    ```ts jest.config.ts
+    import type { Config } from 'jest'
+    import nextJest from 'next/jest.js'
+
+    const createJestConfig = nextJest({
+      // Path to your Next.js app
+      dir: './',
+    })
+
+    const config: Config = {
+      coverageProvider: 'v8',
+      testEnvironment: 'jsdom',
+      setupFilesAfterFramework: ['<rootDir>/jest.setup.ts'],
+    }
+
+    export default createJestConfig(config)
+    ```
+  </Step>
+  <Step title="Create jest.setup.ts">
+    ```ts jest.setup.ts
+    import '@testing-library/jest-dom'
+    ```
+  </Step>
+</Steps>
+
+### Writing component tests
+
+```tsx __tests__/home.test.tsx
+import { render, screen } from '@testing-library/react'
+import Page from '@/app/page'
+
+describe('Home page', () => {
+  it('renders the heading', () => {
+    render(<Page />)
+    const heading = screen.getByRole('heading', { name: /welcome/i })
+    expect(heading).toBeInTheDocument()
+  })
+})
+```
+
+### Testing Server Components
+
+Server Components can be tested by awaiting their output:
+
+```tsx __tests__/server-component.test.tsx
+import { render, screen } from '@testing-library/react'
+import BlogList from '@/app/blog/page'
+
+// Mock the data fetching
+jest.mock('@/lib/blog', () => ({
+  getPosts: jest.fn().mockResolvedValue([
+    { id: 1, title: 'Test Post' },
+  ]),
+}))
+
+it('renders blog posts', async () => {
+  render(await BlogList())
+  expect(screen.getByText('Test Post')).toBeInTheDocument()
+})
+```
+
+## Vitest
+
+Vitest is a fast Vite-native test runner compatible with Jest's API.
+
+```ts vitest.config.ts
+import { defineConfig } from 'vitest/config'
+import react from '@vitejs/plugin-react'
+import path from 'path'
+
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    environment: 'jsdom',
+    setupFiles: './vitest.setup.ts',
+  },
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, '.'),
+    },
+  },
+})
+```
+
+## Playwright (E2E testing)
+
+Playwright runs real browser tests against your running Next.js application.
+
+<Steps>
+  <Step title="Install Playwright">
+    ```bash
+    npm init playwright@latest
+    ```
+  </Step>
+  <Step title="Configure playwright.config.ts">
+    ```ts playwright.config.ts
+    import { defineConfig, devices } from '@playwright/test'
+
+    export default defineConfig({
+      testDir: './e2e',
+      fullyParallel: true,
+      forbidOnly: !!process.env.CI,
+      retries: process.env.CI ? 2 : 0,
+      workers: process.env.CI ? 1 : undefined,
+      webServer: {
+        command: 'npm run dev',
+        url: 'http://localhost:3000',
+        reuseExistingServer: !process.env.CI,
+      },
+      use: {
+        baseURL: 'http://localhost:3000',
+        trace: 'on-first-retry',
+      },
+      projects: [
+        { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+        { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+      ],
+    })
+    ```
+  </Step>
+  <Step title="Write E2E tests">
+    ```ts e2e/home.spec.ts
+    import { test, expect } from '@playwright/test'
+
+    test('has title', async ({ page }) => {
+      await page.goto('/')
+      await expect(page).toHaveTitle(/Next.js/)
+    })
+
+    test('navigation works', async ({ page }) => {
+      await page.goto('/')
+      await page.click('text=About')
+      await expect(page).toHaveURL('/about')
+    })
+    ```
+  </Step>
+</Steps>
+
+## Cypress
+
+Cypress is another popular E2E testing framework:
+
+```ts cypress.config.ts
+import { defineConfig } from 'cypress'
+
+export default defineConfig({
+  e2e: {
+    baseUrl: 'http://localhost:3000',
+    setupNodeEvents(on, config) {},
+  },
+})
+```
+
+## Adding test scripts
+
+```json package.json
+{
+  "scripts": {
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:e2e": "playwright test",
+    "test:coverage": "jest --coverage"
+  }
+}
+```

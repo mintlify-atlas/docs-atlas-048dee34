@@ -1,0 +1,193 @@
+---
+title: generateMetadata
+description: API reference for generateMetadata and the metadata object to define page metadata for SEO.
+---
+
+Next.js provides two ways to add metadata (e.g., `<meta>` tags, `<title>`) to your pages: the static `metadata` object and the dynamic `generateMetadata` function.
+
+Both are only supported in **Server Components** (`layout.tsx` and `page.tsx`).
+
+## Static `metadata` object
+
+Export a `Metadata` object for static, build-time metadata:
+
+```tsx
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = {
+  title: 'My Page',
+  description: 'My page description',
+}
+
+export default function Page() {}
+```
+
+## `generateMetadata` function
+
+Use this for dynamic metadata that depends on route params, fetched data, or parent metadata:
+
+```tsx
+import type { Metadata, ResolvingMetadata } from 'next'
+
+type Props = {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+}
+
+export async function generateMetadata(
+  { params, searchParams }: Props,
+  parent: ResolvingMetadata
+): Promise<Metadata> {
+  const { id } = await params
+  const product = await fetch(`https://.../${id}`).then((res) => res.json())
+
+  // Extend parent metadata
+  const previousImages = (await parent).openGraph?.images || []
+
+  return {
+    title: product.title,
+    openGraph: {
+      images: ['/some-specific-page-image.jpg', ...previousImages],
+    },
+  }
+}
+
+export default function Page({ params, searchParams }: Props) {}
+```
+
+## Parameters
+
+<ParamField path="props" type="object">
+  Route segment props:
+  - `params`: A promise resolving to the route's dynamic params.
+  - `searchParams`: A promise resolving to the current URL's search params (page only).
+</ParamField>
+
+<ParamField path="parent" type="ResolvingMetadata">
+  A promise resolving to the merged metadata from parent route segments. Use `await parent` to access it and extend rather than replace parent fields.
+</ParamField>
+
+## Metadata Fields
+
+<Expandable title="title">
+  Sets the `<title>` tag and is used by search engines.
+
+  ```tsx
+  export const metadata: Metadata = {
+    title: 'My App',
+    // or with template:
+    title: {
+      template: '%s | My App',
+      default: 'My App',
+    }
+  }
+  ```
+</Expandable>
+
+<Expandable title="description">
+  Sets the `<meta name="description">` tag.
+
+  ```tsx
+  export const metadata: Metadata = {
+    description: 'My app description for search engines.',
+  }
+  ```
+</Expandable>
+
+<Expandable title="openGraph">
+  Controls Open Graph tags for social media sharing.
+
+  ```tsx
+  export const metadata: Metadata = {
+    openGraph: {
+      title: 'My App',
+      description: 'My app description',
+      url: 'https://example.com',
+      images: [{ url: 'https://example.com/og.png', width: 1200, height: 630 }],
+      type: 'website',
+    },
+  }
+  ```
+</Expandable>
+
+<Expandable title="twitter">
+  Controls Twitter card tags.
+
+  ```tsx
+  export const metadata: Metadata = {
+    twitter: {
+      card: 'summary_large_image',
+      title: 'My App',
+      description: 'My app description',
+      images: ['https://example.com/og.png'],
+    },
+  }
+  ```
+</Expandable>
+
+<Expandable title="robots">
+  Controls search engine indexing.
+
+  ```tsx
+  export const metadata: Metadata = {
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: { index: true, follow: true },
+    },
+  }
+  ```
+</Expandable>
+
+<Expandable title="icons">
+  Defines favicons and touch icons.
+
+  ```tsx
+  export const metadata: Metadata = {
+    icons: {
+      icon: '/favicon.ico',
+      apple: '/apple-touch-icon.png',
+    },
+  }
+  ```
+</Expandable>
+
+<Expandable title="metadataBase">
+  Sets a base URL for resolving relative metadata URLs.
+
+  ```tsx
+  export const metadata: Metadata = {
+    metadataBase: new URL('https://example.com'),
+  }
+  ```
+</Expandable>
+
+<Expandable title="alternates">
+  Specifies alternate versions of the page (e.g., for internationalization or canonical URLs).
+
+  ```tsx
+  export const metadata: Metadata = {
+    alternates: {
+      canonical: 'https://example.com/page',
+      languages: {
+        'en-US': 'https://example.com/en/page',
+        'de-DE': 'https://example.com/de/page',
+      },
+    },
+  }
+  ```
+</Expandable>
+
+## Good to Know
+
+- `metadata` and `generateMetadata` are **Server Component only**.
+- You cannot export both from the same route segment.
+- `fetch` requests inside `generateMetadata` are automatically memoized for the same data across the render.
+- File-based metadata (e.g., `opengraph-image.png`) takes precedence over the `metadata` object.
+- If `generateMetadata` doesn't introduce dynamic behavior, the metadata is included in the initial HTML. Otherwise it can be [streamed](/app/api-reference/functions/generate-metadata#streaming-metadata).
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v13.2.0` | `metadata` and `generateMetadata` introduced. |

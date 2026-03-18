@@ -1,0 +1,322 @@
+---
+title: Error Handling
+description: Learn how to handle expected errors and uncaught exceptions in Next.js App Router applications.
+---
+
+Errors fall into two categories: **expected errors** and **uncaught exceptions**. This page explains how to handle both.
+
+## Handling expected errors
+
+Expected errors occur during normal application operation — for example, failed form validation or a request that returns a non-OK response. Handle these explicitly and return them to the client.
+
+### Server Functions
+
+Use the [`useActionState`](https://react.dev/reference/react/useActionState) hook to handle expected errors in Server Functions. Instead of throwing, model expected errors as **return values**:
+
+<CodeGroup>
+  ```ts app/actions.ts
+  'use server'
+
+  export async function createPost(prevState: any, formData: FormData) {
+    const title = formData.get('title')
+    const content = formData.get('content')
+
+    const res = await fetch('https://api.vercel.app/posts', {
+      method: 'POST',
+      body: JSON.stringify({ title, content }),
+    })
+
+    if (!res.ok) {
+      return { message: 'Failed to create post' }
+    }
+  }
+  ```
+
+  ```js app/actions.js
+  'use server'
+
+  export async function createPost(prevState, formData) {
+    const title = formData.get('title')
+    const content = formData.get('content')
+
+    const res = await fetch('https://api.vercel.app/posts', {
+      method: 'POST',
+      body: JSON.stringify({ title, content }),
+    })
+
+    if (!res.ok) {
+      return { message: 'Failed to create post' }
+    }
+  }
+  ```
+</CodeGroup>
+
+Pass the action to `useActionState` and use the returned `state` to display an error message:
+
+<CodeGroup>
+  ```tsx app/ui/form.tsx
+  'use client'
+
+  import { useActionState } from 'react'
+  import { createPost } from '@/app/actions'
+
+  const initialState = { message: '' }
+
+  export function Form() {
+    const [state, formAction, pending] = useActionState(createPost, initialState)
+
+    return (
+      <form action={formAction}>
+        <label htmlFor="title">Title</label>
+        <input type="text" id="title" name="title" required />
+        <label htmlFor="content">Content</label>
+        <textarea id="content" name="content" required />
+        {state?.message && <p aria-live="polite">{state.message}</p>}
+        <button disabled={pending}>Create Post</button>
+      </form>
+    )
+  }
+  ```
+
+  ```jsx app/ui/form.js
+  'use client'
+
+  import { useActionState } from 'react'
+  import { createPost } from '@/app/actions'
+
+  const initialState = { message: '' }
+
+  export function Form() {
+    const [state, formAction, pending] = useActionState(createPost, initialState)
+
+    return (
+      <form action={formAction}>
+        <label htmlFor="title">Title</label>
+        <input type="text" id="title" name="title" required />
+        <label htmlFor="content">Content</label>
+        <textarea id="content" name="content" required />
+        {state?.message && <p aria-live="polite">{state.message}</p>}
+        <button disabled={pending}>Create Post</button>
+      </form>
+    )
+  }
+  ```
+</CodeGroup>
+
+### Server Components
+
+In a Server Component, use the response to conditionally render an error or call [`redirect`](/app/api-reference/functions/redirect):
+
+<CodeGroup>
+  ```tsx app/page.tsx
+  export default async function Page() {
+    const res = await fetch(`https://...`)
+    const data = await res.json()
+
+    if (!res.ok) {
+      return 'There was an error.'
+    }
+
+    return '...'
+  }
+  ```
+</CodeGroup>
+
+### Not found
+
+Call [`notFound()`](/app/api-reference/functions/not-found) within a route segment and create a [`not-found.js`](/app/api-reference/file-conventions/not-found) file to show a 404 UI:
+
+<CodeGroup>
+  ```tsx app/blog/[slug]/page.tsx
+  import { notFound } from 'next/navigation'
+  import { getPostBySlug } from '@/lib/posts'
+
+  export default async function Page({ params }: { params: { slug: string } }) {
+    const { slug } = await params
+    const post = getPostBySlug(slug)
+
+    if (!post) {
+      notFound()
+    }
+
+    return <div>{post.title}</div>
+  }
+  ```
+
+  ```tsx app/blog/[slug]/not-found.tsx
+  export default function NotFound() {
+    return <div>404 - Page Not Found</div>
+  }
+  ```
+</CodeGroup>
+
+## Handling uncaught exceptions
+
+Uncaught exceptions are unexpected errors indicating bugs that should not occur during normal application flow. These are handled by throwing errors, which are caught by error boundaries.
+
+### Nested error boundaries
+
+Create an error boundary by adding an [`error.js`](/app/api-reference/file-conventions/error) file inside a route segment. Error boundaries must be Client Components:
+
+<CodeGroup>
+  ```tsx app/dashboard/error.tsx
+  'use client' // Error boundaries must be Client Components
+
+  import { useEffect } from 'react'
+
+  export default function ErrorPage({
+    error,
+    unstable_retry,
+  }: {
+    error: Error & { digest?: string }
+    unstable_retry: () => void
+  }) {
+    useEffect(() => {
+      console.error(error)
+    }, [error])
+
+    return (
+      <div>
+        <h2>Something went wrong!</h2>
+        <button onClick={() => unstable_retry()}>Try again</button>
+      </div>
+    )
+  }
+  ```
+
+  ```jsx app/dashboard/error.js
+  'use client'
+
+  import { useEffect } from 'react'
+
+  export default function ErrorPage({ error, unstable_retry }) {
+    useEffect(() => {
+      console.error(error)
+    }, [error])
+
+    return (
+      <div>
+        <h2>Something went wrong!</h2>
+        <button onClick={() => unstable_retry()}>Try again</button>
+      </div>
+    )
+  }
+  ```
+</CodeGroup>
+
+Errors bubble up to the nearest parent error boundary. Place `error.tsx` files at different levels to control how granular the fallback is.
+
+### Custom error boundaries with `catchError`
+
+The [`unstable_catchError`](/app/api-reference/functions/not-found) function creates error boundaries that can wrap any part of your component tree:
+
+<CodeGroup>
+  ```tsx app/custom-error-boundary.tsx
+  'use client'
+
+  import { unstable_catchError as catchError, type ErrorInfo } from 'next/error'
+
+  function ErrorFallback(
+    props: { title: string },
+    { error, unstable_retry: retry }: ErrorInfo
+  ) {
+    return (
+      <div>
+        <h2>{props.title}</h2>
+        <p>{error.message}</p>
+        <button onClick={() => retry()}>Try again</button>
+      </div>
+    )
+  }
+
+  export default catchError(ErrorFallback)
+  ```
+</CodeGroup>
+
+Use the returned component as a wrapper:
+
+```tsx app/some-component.tsx
+import ErrorBoundary from './custom-error-boundary'
+
+export default function Component({ children }: { children: React.ReactNode }) {
+  return <ErrorBoundary title="Dashboard Error">{children}</ErrorBoundary>
+}
+```
+
+### Errors in event handlers
+
+Error boundaries don't catch errors inside event handlers (they run after rendering). Handle these manually with `useState`:
+
+```tsx
+'use client'
+
+import { useState } from 'react'
+
+export function Button() {
+  const [error, setError] = useState(null)
+
+  const handleClick = () => {
+    try {
+      throw new Error('Exception')
+    } catch (reason) {
+      setError(reason)
+    }
+  }
+
+  if (error) {
+    /* render fallback UI */
+  }
+
+  return (
+    <button type="button" onClick={handleClick}>
+      Click me
+    </button>
+  )
+}
+```
+
+<Note>
+Unhandled errors inside `startTransition` from `useTransition` will bubble up to the nearest error boundary.
+</Note>
+
+### Global errors
+
+Handle errors in the root layout using [`global-error.js`](/app/api-reference/file-conventions/error#global-error), located in the root `app` directory. Global error UI must define its own `<html>` and `<body>` tags:
+
+<CodeGroup>
+  ```tsx app/global-error.tsx
+  'use client'
+
+  export default function GlobalError({
+    error,
+    unstable_retry,
+  }: {
+    error: Error & { digest?: string }
+    unstable_retry: () => void
+  }) {
+    return (
+      <html>
+        <body>
+          <h2>Something went wrong!</h2>
+          <button onClick={() => unstable_retry()}>Try again</button>
+        </body>
+      </html>
+    )
+  }
+  ```
+
+  ```jsx app/global-error.js
+  'use client'
+
+  export default function GlobalError({ error, unstable_retry }) {
+    return (
+      <html>
+        <body>
+          <h2>Something went wrong!</h2>
+          <button onClick={() => unstable_retry()}>Try again</button>
+        </body>
+      </html>
+    )
+  }
+  ```
+</CodeGroup>

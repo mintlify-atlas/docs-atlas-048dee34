@@ -1,0 +1,293 @@
+---
+title: "Authentication"
+description: "Learn how to implement authentication in your Next.js App Router application with sessions, authorization, and middleware."
+---
+
+Authentication verifies a user's identity. Authorization controls what they can access. This guide walks through implementing both in Next.js.
+
+## Core concepts
+
+<CardGroup cols={3}>
+  <Card title="Authentication" icon="lock">
+    Verify who the user is — username/password, OAuth, magic links.
+  </Card>
+  <Card title="Session Management" icon="clock">
+    Track auth state across requests using cookies or a database.
+  </Card>
+  <Card title="Authorization" icon="shield">
+    Control what routes and data the user can access.
+  </Card>
+</CardGroup>
+
+## Authentication libraries
+
+For production apps, use an authentication library rather than building from scratch:
+
+<CardGroup cols={2}>
+  <Card title="Auth.js (NextAuth)" icon="key" href="https://authjs.dev">
+    The most popular Next.js auth solution. Supports 50+ providers.
+  </Card>
+  <Card title="Clerk" icon="user" href="https://clerk.com">
+    Drop-in auth with pre-built UI components.
+  </Card>
+  <Card title="Lucia" icon="shield" href="https://lucia-auth.com">
+    Lightweight, framework-agnostic auth library.
+  </Card>
+  <Card title="Kinde" icon="lock" href="https://kinde.com">
+    Auth-as-a-service with Next.js SDK.
+  </Card>
+</CardGroup>
+
+## Building custom authentication
+
+### 1. Sign-up form
+
+Capture credentials with a Server Action:
+
+```tsx app/ui/signup-form.tsx
+'use client'
+
+import { signup } from '@/app/actions/auth'
+import { useActionState } from 'react'
+
+export default function SignupForm() {
+  const [state, action, pending] = useActionState(signup, undefined)
+
+  return (
+    <form action={action}>
+      <div>
+        <label htmlFor="name">Name</label>
+        <input id="name" name="name" placeholder="Name" />
+      </div>
+      {state?.errors?.name && <p>{state.errors.name}</p>}
+
+      <div>
+        <label htmlFor="email">Email</label>
+        <input id="email" name="email" type="email" placeholder="Email" />
+      </div>
+      {state?.errors?.email && <p>{state.errors.email}</p>}
+
+      <div>
+        <label htmlFor="password">Password</label>
+        <input id="password" name="password" type="password" />
+      </div>
+      {state?.errors?.password && (
+        <ul>
+          {state.errors.password.map((error) => (
+            <li key={error}>{error}</li>
+          ))}
+        </ul>
+      )}
+      <button disabled={pending} type="submit">Sign Up</button>
+    </form>
+  )
+}
+```
+
+### 2. Validate on the server
+
+Use Zod to validate form fields in the Server Action:
+
+```ts app/lib/definitions.ts
+import * as z from 'zod'
+
+export const SignupFormSchema = z.object({
+  name: z.string().min(2, { error: 'Name must be at least 2 characters.' }).trim(),
+  email: z.email({ error: 'Please enter a valid email.' }).trim(),
+  password: z
+    .string()
+    .min(8, { error: 'Be at least 8 characters long' })
+    .regex(/[a-zA-Z]/, { error: 'Contain at least one letter.' })
+    .regex(/[0-9]/, { error: 'Contain at least one number.' })
+    .trim(),
+})
+
+export type FormState =
+  | {
+      errors?: {
+        name?: string[]
+        email?: string[]
+        password?: string[]
+      }
+      message?: string
+    }
+  | undefined
+```
+
+```ts app/actions/auth.ts
+import { SignupFormSchema, FormState } from '@/app/lib/definitions'
+
+export async function signup(state: FormState, formData: FormData) {
+  const validatedFields = SignupFormSchema.safeParse({
+    name: formData.get('name'),
+    email: formData.get('email'),
+    password: formData.get('password'),
+  })
+
+  if (!validatedFields.success) {
+    return { errors: validatedFields.error.flatten().fieldErrors }
+  }
+
+  const { name, email, password } = validatedFields.data
+  const hashedPassword = await bcrypt.hash(password, 10)
+
+  const user = await db.insert(users).values({ name, email, password: hashedPassword })
+
+  await createSession(user.id)
+  redirect('/dashboard')
+}
+```
+
+## Session management
+
+### Stateless sessions (JWT in cookies)
+
+Generate a secret key and store it as an environment variable:
+
+```bash
+openssl rand -base64 32
+```
+
+```bash .env
+SESSION_SECRET=your_secret_key
+```
+
+Encrypt and decrypt session data with `jose`:
+
+```ts app/lib/session.ts
+import 'server-only'
+import { SignJWT, jwtVerify } from 'jose'
+
+const secretKey = process.env.SESSION_SECRET
+const encodedKey = new TextEncoder().encode(secretKey)
+
+export async function encrypt(payload: { userId: string; expiresAt: Date }) {
+  return new SignJWT(payload)
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime('7d')
+    .sign(encodedKey)
+}
+
+export async function decrypt(session: string | undefined = '') {
+  try {
+    const { payload } = await jwtVerify(session, encodedKey, {
+      algorithms: ['HS256'],
+    })
+    return payload
+  } catch (error) {
+    return null
+  }
+}
+
+export async function createSession(userId: string) {
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+  const session = await encrypt({ userId, expiresAt })
+  const cookieStore = await cookies()
+
+  cookieStore.set('session', session, {
+    httpOnly: true,
+    secure: true,
+    expires: expiresAt,
+    sameSite: 'lax',
+    path: '/',
+  })
+}
+
+export async function deleteSession() {
+  const cookieStore = await cookies()
+  cookieStore.delete('session')
+}
+```
+
+## Authorization
+
+### Middleware (optimistic checks)
+
+Use middleware to redirect unauthenticated users. Read only from cookies — don't query the database in middleware:
+
+```ts middleware.ts
+import { NextRequest, NextResponse } from 'next/server'
+import { decrypt } from '@/app/lib/session'
+import { cookies } from 'next/headers'
+
+const protectedRoutes = ['/dashboard']
+const publicRoutes = ['/login', '/signup', '/']
+
+export default async function middleware(req: NextRequest) {
+  const path = req.nextUrl.pathname
+  const isProtectedRoute = protectedRoutes.includes(path)
+  const isPublicRoute = publicRoutes.includes(path)
+
+  const cookie = (await cookies()).get('session')?.value
+  const session = await decrypt(cookie)
+
+  if (isProtectedRoute && !session?.userId) {
+    return NextResponse.redirect(new URL('/login', req.nextUrl))
+  }
+
+  if (isPublicRoute && session?.userId && !req.nextUrl.pathname.startsWith('/dashboard')) {
+    return NextResponse.redirect(new URL('/dashboard', req.nextUrl))
+  }
+
+  return NextResponse.next()
+}
+
+export const config = {
+  matcher: ['/((?!api|_next/static|_next/image|.*\.png$).*)'],
+}
+```
+
+### Data Access Layer (secure checks)
+
+Create a DAL to centralize authorization logic:
+
+```ts app/lib/dal.ts
+import 'server-only'
+import { cookies } from 'next/headers'
+import { decrypt } from '@/app/lib/session'
+import { cache } from 'react'
+
+export const verifySession = cache(async () => {
+  const cookie = (await cookies()).get('session')?.value
+  const session = await decrypt(cookie)
+
+  if (!session?.userId) {
+    redirect('/login')
+  }
+
+  return { isAuth: true, userId: session.userId }
+})
+
+export const getUser = cache(async () => {
+  const session = await verifySession()
+  if (!session) return null
+
+  const data = await db.query.users.findMany({
+    where: eq(users.id, session.userId),
+    columns: { id: true, name: true, email: true },
+  })
+
+  return data[0]
+})
+```
+
+Use `verifySession()` in Server Components, Server Actions, and Route Handlers:
+
+```ts app/actions/delete-post.ts
+'use server'
+import { verifySession } from '@/app/lib/dal'
+
+export async function deletePost(postId: string) {
+  const session = await verifySession()
+  // Only admins can delete
+  if (session.user.role !== 'admin') {
+    return { error: 'Unauthorized' }
+  }
+  await db.delete(posts).where(eq(posts.id, postId))
+}
+```
+
+<Warning>
+Don't rely on middleware alone for security. Always perform authorization checks close to your data source.
+</Warning>

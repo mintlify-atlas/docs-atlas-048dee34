@@ -1,0 +1,157 @@
+---
+title: "MDX"
+description: "Learn how to use MDX — Markdown with JSX — in your Next.js application."
+---
+
+MDX is a superset of Markdown that lets you write JSX directly in Markdown files. You can import components and embed interactive content in your documentation.
+
+## Setup
+
+<Steps>
+  <Step title="Install @next/mdx">
+    <CodeGroup>
+    ```bash npm
+    npm install @next/mdx @mdx-js/loader @mdx-js/react
+    ```
+    ```bash pnpm
+    pnpm add @next/mdx @mdx-js/loader @mdx-js/react
+    ```
+    </CodeGroup>
+  </Step>
+  <Step title="Configure next.config.mjs">
+    ```js next.config.mjs
+    import createMDX from '@next/mdx'
+
+    const withMDX = createMDX({
+      // Add markdown plugins here, as desired
+    })
+
+    /** @type {import('next').NextConfig} */
+    const nextConfig = {
+      // Configure `pageExtensions` to include markdown and MDX files
+      pageExtensions: ['js', 'jsx', 'md', 'mdx', 'ts', 'tsx'],
+    }
+
+    export default withMDX(nextConfig)
+    ```
+  </Step>
+  <Step title="Create mdx-components.tsx">
+    Create this file at the root of your project to use custom components in MDX:
+
+    ```tsx mdx-components.tsx
+    import type { MDXComponents } from 'mdx/types'
+
+    export function useMDXComponents(components: MDXComponents): MDXComponents {
+      return {
+        ...components,
+      }
+    }
+    ```
+  </Step>
+</Steps>
+
+## Writing MDX pages
+
+Create `.mdx` files in the `app` directory:
+
+```mdx app/blog/hello.mdx
+# Hello World
+
+This is **Markdown** with JSX.
+
+import Alert from '@/components/Alert'
+
+<Alert type="info">
+  This is a custom component inside MDX!
+</Alert>
+
+## Code example
+
+```tsx
+function Button({ children }) {
+  return <button>{children}</button>
+}
+```
+```
+
+## Custom components
+
+Map HTML elements to custom components using `useMDXComponents`:
+
+```tsx mdx-components.tsx
+import type { MDXComponents } from 'mdx/types'
+import Image from 'next/image'
+import { ComponentPropsWithoutRef } from 'react'
+
+export function useMDXComponents(components: MDXComponents): MDXComponents {
+  return {
+    // Override default HTML elements
+    h1: ({ children }) => (
+      <h1 className="text-3xl font-bold mt-8 mb-4">{children}</h1>
+    ),
+    p: ({ children }) => (
+      <p className="mb-4 leading-relaxed">{children}</p>
+    ),
+    // Use Next.js Image for markdown images
+    img: (props) => (
+      <Image
+        sizes="100vw"
+        style={{ width: '100%', height: 'auto' }}
+        {...(props as ComponentPropsWithoutRef<typeof Image>)}
+      />
+    ),
+    ...components,
+  }
+}
+```
+
+## Frontmatter
+
+Next.js doesn't parse MDX frontmatter by default. Use `gray-matter` or a remark plugin:
+
+```bash
+npm install gray-matter remark-frontmatter remark-mdx-frontmatter
+```
+
+```js next.config.mjs
+import createMDX from '@next/mdx'
+import remarkFrontmatter from 'remark-frontmatter'
+import remarkMdxFrontmatter from 'remark-mdx-frontmatter'
+
+const withMDX = createMDX({
+  options: {
+    remarkPlugins: [remarkFrontmatter, remarkMdxFrontmatter],
+  },
+})
+
+export default withMDX({})
+```
+
+Now you can export frontmatter from MDX:
+
+```mdx app/blog/post.mdx
+---
+title: My Post
+date: 2024-01-01
+---
+
+# {frontmatter.title}
+```
+
+## Syntax highlighting
+
+Add syntax highlighting with `rehype-highlight` or `rehype-pretty-code`:
+
+```bash
+npm install rehype-highlight
+```
+
+```js next.config.mjs
+import rehypeHighlight from 'rehype-highlight'
+
+const withMDX = createMDX({
+  options: {
+    rehypePlugins: [rehypeHighlight],
+  },
+})
+```

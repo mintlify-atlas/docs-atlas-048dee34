@@ -1,0 +1,76 @@
+---
+title: default.js
+description: API reference for the default.js file convention used with Parallel Routes in the Next.js App Router.
+---
+
+The `default.js` file renders a fallback within [Parallel Routes](/app/api-reference/file-conventions/layout) when Next.js cannot recover a [slot's](/app/api-reference/file-conventions/layout) active state after a full-page load (hard navigation).
+
+During soft navigation, Next.js tracks the active state (subpage) for each slot. However, for hard navigations (e.g., a full browser refresh), Next.js cannot recover the active state. In this case, `default.js` is rendered for slots that don't match the current URL.
+
+## When do you need `default.js`?
+
+Consider a folder structure where `@team` has a `settings` page but `@analytics` does not:
+
+```
+app/
+├── @analytics/
+│   └── page.tsx
+├── @team/
+│   ├── settings/
+│   │   └── page.tsx
+│   └── page.tsx
+├── layout.tsx
+└── page.tsx
+```
+
+When navigating to `/settings` via soft navigation, the `@team` slot renders the `settings` subpage while `@analytics` maintains its currently active state.
+
+On a **hard navigation** (refresh) to `/settings`, Next.js cannot recover `@analytics`'s active subpage. If `default.js` doesn't exist for `@analytics`, a 404-style error is returned. You must define a `default.js` to handle this case.
+
+The `children` slot is also implicit — you need a `default.js` for `children` if you want to handle hard navigations where the parent page cannot be recovered.
+
+## Producing a 404 from `default.js`
+
+If you want to preserve the previous behavior of returning a 404 instead of rendering a fallback, create a `default.js` that calls `notFound()`:
+
+```tsx title="app/@team/default.js"
+import { notFound } from 'next/navigation'
+
+export default function Default() {
+  notFound()
+}
+```
+
+## Reference
+
+### Props
+
+<ParamField path="params" type="Promise<Record<string, string | string[]>>">
+  A promise that resolves to the dynamic route parameters from the root segment down to the slot's subpages.
+
+  ```tsx title="app/[artist]/@sidebar/default.tsx"
+  export default async function Default({
+    params,
+  }: {
+    params: Promise<{ artist: string }>
+  }) {
+    const { artist } = await params
+    return <p>Sidebar fallback for: {artist}</p>
+  }
+  ```
+
+  | Example | URL | `params` |
+  | --- | --- | --- |
+  | `app/[artist]/@sidebar/default.js` | `/zack` | `Promise<{ artist: 'zack' }>` |
+  | `app/[artist]/[album]/@sidebar/default.js` | `/zack/next` | `Promise<{ artist: 'zack', album: 'next' }>` |
+
+  <Note>
+    In Next.js 15+, `params` is a Promise. Use `async/await` or React's [`use`](https://react.dev/reference/react/use) to access values. In version 14 and earlier, `params` was synchronous.
+  </Note>
+</ParamField>
+
+## Version History
+
+| Version | Changes |
+| --- | --- |
+| `v13.0.0` | `default` introduced alongside Parallel Routes. |

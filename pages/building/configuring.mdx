@@ -1,0 +1,245 @@
+---
+title: Configuring
+description: Configure your Next.js Pages Router application with next.config.js — environment variables, headers, redirects, rewrites, and more.
+---
+
+Next.js is configured through a `next.config.js` file at the root of your project.
+
+```js filename="next.config.js"
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  reactStrictMode: true,
+}
+
+module.exports = nextConfig
+```
+
+## Environment Variables
+
+### `.env` Files
+
+Next.js loads environment variables from `.env` files:
+
+| File | Loaded in |
+|---|---|
+| `.env` | All environments |
+| `.env.local` | All environments (git-ignored) |
+| `.env.development` | `next dev` |
+| `.env.production` | `next build` + `next start` |
+| `.env.test` | `next test` |
+
+```bash filename=".env.local"
+DATABASE_URL=postgresql://localhost:5432/mydb
+ANOTHER_SECRET=abc123
+```
+
+Access in server-side code:
+
+```tsx
+// In getStaticProps, getServerSideProps, or API routes
+export async function getServerSideProps() {
+  const db = process.env.DATABASE_URL
+  // ...
+}
+```
+
+### Browser-Exposed Variables
+
+Prefix a variable with `NEXT_PUBLIC_` to expose it to the browser:
+
+```bash filename=".env.local"
+NEXT_PUBLIC_ANALYTICS_ID=UA-12345
+```
+
+```tsx
+// Accessible in any component
+console.log(process.env.NEXT_PUBLIC_ANALYTICS_ID)
+```
+
+<Warning>
+  Never expose secrets like database passwords or API keys using `NEXT_PUBLIC_` — they'll be embedded in the client bundle.
+</Warning>
+
+## Custom Headers
+
+Add custom HTTP headers to responses:
+
+```js filename="next.config.js"
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          {
+            key: 'Strict-Transport-Security',
+            value: 'max-age=63072000; includeSubDomains; preload',
+          },
+        ],
+      },
+    ]
+  },
+}
+
+module.exports = nextConfig
+```
+
+## Redirects
+
+Configure URL redirects:
+
+```js filename="next.config.js"
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  async redirects() {
+    return [
+      {
+        source: '/old-blog/:slug',
+        destination: '/blog/:slug',
+        permanent: true, // 308 status code
+      },
+      {
+        source: '/about-us',
+        destination: '/about',
+        permanent: false, // 307 status code
+      },
+    ]
+  },
+}
+
+module.exports = nextConfig
+```
+
+## Rewrites
+
+Rewrites proxy requests to a different URL without changing the browser URL:
+
+```js filename="next.config.js"
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  async rewrites() {
+    return [
+      {
+        source: '/api/external/:path*',
+        destination: 'https://external-api.example.com/:path*',
+      },
+    ]
+  },
+}
+
+module.exports = nextConfig
+```
+
+## Image Domains
+
+Allow images from external domains:
+
+```js filename="next.config.js"
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'cdn.example.com',
+      },
+    ],
+  },
+}
+
+module.exports = nextConfig
+```
+
+## TypeScript and ESLint
+
+Ignore build errors during production builds (not recommended for production):
+
+```js filename="next.config.js"
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  typescript: {
+    // Dangerously allow production builds with type errors
+    ignoreBuildErrors: false,
+  },
+  eslint: {
+    // Fail the build on ESLint errors
+    ignoreDuringBuilds: false,
+  },
+}
+
+module.exports = nextConfig
+```
+
+## Base Path
+
+Deploy under a sub-path:
+
+```js filename="next.config.js"
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  basePath: '/docs',
+}
+
+module.exports = nextConfig
+```
+
+## Trailing Slash
+
+```js filename="next.config.js"
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  trailingSlash: true, // /about -> /about/
+}
+
+module.exports = nextConfig
+```
+
+## Page Extensions
+
+Customize which file extensions are treated as pages:
+
+```js filename="next.config.js"
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  pageExtensions: ['tsx', 'ts', 'jsx', 'js', 'mdx'],
+}
+
+module.exports = nextConfig
+```
+
+## Webpack Configuration
+
+Extend the default webpack configuration:
+
+```js filename="next.config.js"
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  webpack: (config, { buildId, dev, isServer, defaultLoaders, webpack }) => {
+    // Add custom webpack plugins or loaders
+    config.plugins.push(new webpack.DefinePlugin({ 'process.env.BUILD_ID': JSON.stringify(buildId) }))
+    return config
+  },
+}
+
+module.exports = nextConfig
+```
+
+## Static Export
+
+Export your app as static HTML/CSS/JS files:
+
+```js filename="next.config.js"
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  output: 'export',
+}
+
+module.exports = nextConfig
+```
+
+<Warning>
+  Static export does not support `getServerSideProps`, API Routes, or ISR. Use `getStaticProps` and `getStaticPaths` with `fallback: false`.
+</Warning>

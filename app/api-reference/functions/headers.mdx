@@ -1,0 +1,88 @@
+---
+title: headers
+description: API reference for the headers function to read HTTP request headers in Server Components.
+---
+
+`headers` is an **async** function that allows you to read incoming HTTP request headers in [Server Components](/app/getting-started/server-and-client-components).
+
+```tsx
+import { headers } from 'next/headers'
+
+export default async function Page() {
+  const headersList = await headers()
+  const userAgent = headersList.get('user-agent')
+}
+```
+
+## Reference
+
+`headers` takes no parameters and returns a **read-only** [Web `Headers`](https://developer.mozilla.org/docs/Web/API/Headers) object.
+
+### Available Methods
+
+<ResponseField name="Headers.get(name)" type="string | null">
+  Returns the value of the named header, or `null` if not present.
+</ResponseField>
+
+<ResponseField name="Headers.has(name)" type="boolean">
+  Returns `true` if the header exists.
+</ResponseField>
+
+<ResponseField name="Headers.entries()" type="IterableIterator<[string, string]>">
+  Returns an iterator over all `[name, value]` pairs.
+</ResponseField>
+
+<ResponseField name="Headers.keys()" type="IterableIterator<string>">
+  Returns an iterator over all header names.
+</ResponseField>
+
+<ResponseField name="Headers.values()" type="IterableIterator<string>">
+  Returns an iterator over all header values.
+</ResponseField>
+
+<ResponseField name="Headers.forEach(callback)" type="void">
+  Executes a callback for each key/value pair.
+</ResponseField>
+
+## Good to Know
+
+- `headers` returns a **Promise** — use `async/await` or React's `use()` to access it.
+- In Next.js 14 and earlier, `headers` was synchronous. Synchronous access still works in Next.js 15 for backwards compatibility but will be deprecated.
+- The returned `Headers` object is **read-only** — you cannot `set` or `delete` outgoing request headers.
+- `headers` is a Request-time API. Using it opts the route into [dynamic rendering](/app/introduction).
+
+## Examples
+
+### Reading the User-Agent
+
+```tsx
+import { headers } from 'next/headers'
+
+export default async function Page() {
+  const headersList = await headers()
+  const userAgent = headersList.get('user-agent')
+  return <p>User Agent: {userAgent}</p>
+}
+```
+
+### Forwarding the Authorization header
+
+```tsx
+import { headers } from 'next/headers'
+
+export default async function Page() {
+  const authorization = (await headers()).get('authorization')
+  const res = await fetch('https://api.example.com/data', {
+    headers: { authorization }, // Forward the authorization header
+  })
+  const user = await res.json()
+  return <h1>{user.name}</h1>
+}
+```
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v15.0.0-RC` | `headers` became async. Codemod available. |
+| `v13.0.0` | `headers` introduced. |

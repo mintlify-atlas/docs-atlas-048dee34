@@ -1,0 +1,139 @@
+---
+title: "Streaming"
+description: "Stream UI from the server to progressively render your Next.js application."
+---
+
+Streaming allows you to progressively render UI from the server, showing content as it becomes available instead of waiting for the entire page to load.
+
+## How streaming works
+
+Instead of waiting for all data before sending HTML, Next.js sends chunks of HTML as they become ready. React renders components as their data resolves.
+
+```
+Request → Layout renders immediately
+       → <Suspense> boundaries show fallback
+       → Async components stream in as data resolves
+```
+
+## Loading UI with `loading.js`
+
+Create a `loading.js` file next to a page to automatically wrap it in a `<Suspense>` boundary:
+
+```tsx app/dashboard/loading.tsx
+export default function Loading() {
+  return (
+    <div className="animate-pulse">
+      <div className="h-8 bg-gray-200 rounded w-1/4 mb-4" />
+      <div className="h-4 bg-gray-200 rounded w-3/4 mb-2" />
+      <div className="h-4 bg-gray-200 rounded w-1/2" />
+    </div>
+  )
+}
+```
+
+```tsx app/dashboard/page.tsx
+export default async function Dashboard() {
+  const data = await fetchDashboardData() // Slow data fetch
+  return <DashboardContent data={data} />
+}
+```
+
+The `loading.js` skeleton shows instantly while `page.tsx` fetches data in the background.
+
+## Suspense boundaries
+
+Use `<Suspense>` directly for granular streaming control:
+
+```tsx app/page.tsx
+import { Suspense } from 'react'
+import { ProductList, ProductListSkeleton } from '@/components/products'
+import { Reviews, ReviewsSkeleton } from '@/components/reviews'
+
+export default function Page() {
+  return (
+    <>
+      <h1>Product Page</h1>
+
+      {/* Fast content renders immediately */}
+      <ProductDetails />
+
+      {/* Slow content streams in with skeleton */}
+      <Suspense fallback={<ProductListSkeleton />}>
+        <ProductList />
+      </Suspense>
+
+      <Suspense fallback={<ReviewsSkeleton />}>
+        <Reviews />
+      </Suspense>
+    </>
+  )
+}
+```
+
+## Parallel data fetching with streaming
+
+Fetch multiple data sources in parallel and stream each as it resolves:
+
+```tsx app/dashboard/page.tsx
+import { Suspense } from 'react'
+
+async function RevenueCard() {
+  const revenue = await fetchRevenue() // 3 seconds
+  return <Card value={revenue} />
+}
+
+async function InvoicesCard() {
+  const invoices = await fetchLatestInvoices() // 1 second
+  return <Card value={invoices} />
+}
+
+export default function Dashboard() {
+  return (
+    <div className="grid grid-cols-2 gap-4">
+      {/* Both fetch in parallel, each streams when ready */}
+      <Suspense fallback={<CardSkeleton />}>
+        <InvoicesCard />
+      </Suspense>
+      <Suspense fallback={<CardSkeleton />}>
+        <RevenueCard />
+      </Suspense>
+    </div>
+  )
+}
+```
+
+## Streaming with `use()` hook
+
+Pass a Promise to Client Components and resolve it with `use()`:
+
+```tsx app/page.tsx
+export default function Page() {
+  // Start the fetch without awaiting
+  const commentsPromise = fetchComments()
+
+  return (
+    <Suspense fallback={<p>Loading comments...</p>}>
+      <Comments commentsPromise={commentsPromise} />
+    </Suspense>
+  )
+}
+```
+
+```tsx app/components/comments.tsx
+'use client'
+
+import { use } from 'react'
+
+export function Comments({ commentsPromise }: { commentsPromise: Promise<Comment[]> }) {
+  const comments = use(commentsPromise)
+  return (
+    <ul>
+      {comments.map((c) => <li key={c.id}>{c.text}</li>)}
+    </ul>
+  )
+}
+```
+
+<Note>
+When passing Promises to Client Components, avoid including sensitive data — Promises passed as props are serialized and sent to the browser.
+</Note>

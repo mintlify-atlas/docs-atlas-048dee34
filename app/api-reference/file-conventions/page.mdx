@@ -1,0 +1,178 @@
+---
+title: page.js
+description: API reference for the page.js file convention in the Next.js App Router.
+---
+
+The `page` file defines UI that is **unique** to a route. Create a page by default-exporting a React component from the file.
+
+<CodeGroup>
+```tsx title="app/blog/[slug]/page.tsx"
+export default function Page({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
+  return <h1>My Page</h1>
+}
+```
+
+```jsx title="app/blog/[slug]/page.js"
+export default function Page({ params, searchParams }) {
+  return <h1>My Page</h1>
+}
+```
+</CodeGroup>
+
+<Note>
+  - The `.js`, `.jsx`, or `.tsx` file extensions can be used for `page`.
+  - A `page` is always the **leaf** of the route subtree.
+  - A `page.js` file is required to make a route segment **publicly accessible**.
+  - Pages are [Server Components](https://react.dev/reference/rsc/server-components) by default but can be set to a Client Component with the `'use client'` directive.
+</Note>
+
+## Reference
+
+### Props
+
+<ParamField path="params" type="Promise<Record<string, string | string[]>>">
+  A promise that resolves to the dynamic route parameters from the root segment down to that page.
+
+  ```tsx title="app/shop/[slug]/page.tsx"
+  export default async function Page({
+    params,
+  }: {
+    params: Promise<{ slug: string }>
+  }) {
+    const { slug } = await params
+    return <h1>Product: {slug}</h1>
+  }
+  ```
+
+  | Example Route | URL | `params` |
+  | --- | --- | --- |
+  | `app/shop/[slug]/page.js` | `/shop/1` | `Promise<{ slug: '1' }>` |
+  | `app/shop/[category]/[item]/page.js` | `/shop/1/2` | `Promise<{ category: '1', item: '2' }>` |
+  | `app/shop/[...slug]/page.js` | `/shop/1/2` | `Promise<{ slug: ['1', '2'] }>` |
+
+  <Note>
+    In Next.js 15+, `params` is a Promise. You must use `async/await` or React's [`use`](https://react.dev/reference/react/use) to access the values. In version 14 and earlier, `params` was synchronous.
+  </Note>
+</ParamField>
+
+<ParamField path="searchParams" type="Promise<Record<string, string | string[] | undefined>>">
+  A promise that resolves to an object containing the search parameters of the current URL.
+
+  ```tsx title="app/shop/page.tsx"
+  export default async function Page({
+    searchParams,
+  }: {
+    searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+  }) {
+    const { page = '1', sort = 'asc', query = '' } = await searchParams
+
+    return (
+      <div>
+        <h1>Product Listing</h1>
+        <p>Search: {query}</p>
+        <p>Page: {page}</p>
+        <p>Sort: {sort}</p>
+      </div>
+    )
+  }
+  ```
+
+  | Example URL | `searchParams` |
+  | --- | --- |
+  | `/shop?a=1` | `Promise<{ a: '1' }>` |
+  | `/shop?a=1&b=2` | `Promise<{ a: '1', b: '2' }>` |
+  | `/shop?a=1&a=2` | `Promise<{ a: ['1', '2'] }>` |
+
+  <Warning>
+    `searchParams` is a **request-time API** — its values cannot be known ahead of time. Using it opts the page into **dynamic rendering** at request time. It is a plain JavaScript object, not a `URLSearchParams` instance.
+  </Warning>
+</ParamField>
+
+### `PageProps` Type Helper
+
+You can type pages with `PageProps` for strongly typed `params` and `searchParams` inferred from the route literal. `PageProps` is globally available — no import needed.
+
+```tsx title="app/blog/[slug]/page.tsx"
+export default async function Page(props: PageProps<'/blog/[slug]'>) {
+  const { slug } = await props.params
+  const query = await props.searchParams
+  return <h1>Blog Post: {slug}</h1>
+}
+```
+
+<Note>
+  - Using a literal route (e.g. `'/blog/[slug]'`) enables autocomplete and strict key checking for `params`.
+  - Static routes resolve `params` to `{}`.
+  - Types are generated during `next dev`, `next build`, or `next typegen`. After generation, `PageProps` is globally available without importing.
+</Note>
+
+## Examples
+
+### Displaying content based on `params`
+
+```tsx title="app/blog/[slug]/page.tsx"
+export default async function Page({
+  params,
+}: {
+  params: Promise<{ slug: string }>
+}) {
+  const { slug } = await params
+  return <h1>Blog Post: {slug}</h1>
+}
+```
+
+### Filtering with `searchParams`
+
+```tsx title="app/shop/page.tsx"
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
+  const { page = '1', sort = 'asc', query = '' } = await searchParams
+
+  return (
+    <div>
+      <h1>Product Listing</h1>
+      <p>Search query: {query}</p>
+      <p>Current page: {page}</p>
+      <p>Sort order: {sort}</p>
+    </div>
+  )
+}
+```
+
+### Reading props in Client Components
+
+Client Components cannot be `async`, so use React's [`use`](https://react.dev/reference/react/use) function to read the promise.
+
+```tsx title="app/page.tsx"
+'use client'
+
+import { use } from 'react'
+
+export default function Page({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
+  const { slug } = use(params)
+  const { query } = use(searchParams)
+  return <h1>Slug: {slug}, Query: {query}</h1>
+}
+```
+
+## Version History
+
+| Version | Changes |
+| --- | --- |
+| `v15.0.0-RC` | `params` and `searchParams` are now Promises. A [codemod](/app/guides/upgrading) is available. |
+| `v13.0.0` | `page` introduced. |

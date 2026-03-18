@@ -1,0 +1,161 @@
+---
+title: Installation
+description: Create a new Next.js application using create-next-app, or set up the Pages Router manually with TypeScript and ESLint.
+---
+
+This guide walks you through creating a new Next.js project using the Pages Router.
+
+## System Requirements
+
+- [Node.js 18.18](https://nodejs.org/) or later
+- macOS, Windows (including WSL), or Linux
+
+## Automatic Installation
+
+The recommended way to start a new Next.js application is with `create-next-app`.
+
+<Steps>
+  <Step title="Run create-next-app">
+    ```bash
+    npx create-next-app@latest
+    ```
+  </Step>
+  <Step title="Answer the prompts">
+    ```
+    What is your project named? my-app
+    Would you like to use TypeScript? Yes
+    Would you like to use ESLint? Yes
+    Would you like to use Tailwind CSS? No
+    Would you like your code inside a `src/` directory? No
+    Would you like to use App Router? (recommended) No   <-- select No for Pages Router
+    Would you like to use Turbopack for `next dev`? Yes
+    Would you like to customize the import alias? No
+    ```
+
+    <Note>
+      Select **No** for "Would you like to use App Router?" to scaffold a Pages Router project.
+    </Note>
+  </Step>
+  <Step title="Start the development server">
+    ```bash
+    cd my-app
+    npm run dev
+    ```
+
+    Visit [http://localhost:3000](http://localhost:3000) to see your app.
+  </Step>
+</Steps>
+
+## Manual Installation
+
+To set up Next.js manually, install the required packages:
+
+```bash
+npm install next@latest react@latest react-dom@latest
+```
+
+Then add the following scripts to `package.json`:
+
+```json filename="package.json"
+{
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  }
+}
+```
+
+Create the `pages` directory and add your first page:
+
+```tsx filename="pages/index.tsx"
+export default function Home() {
+  return <h1>Hello Next.js!</h1>
+}
+```
+
+## TypeScript Setup
+
+`create-next-app` sets up TypeScript automatically. For a manual setup, create a `tsconfig.json`:
+
+```bash
+touch tsconfig.json
+```
+
+Then run `next dev` — Next.js will auto-populate `tsconfig.json` with the recommended configuration.
+
+```json filename="tsconfig.json"
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "preserve",
+    "incremental": true,
+    "plugins": [{ "name": "next" }],
+    "paths": { "@/*": ["./*"] }
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+  "exclude": ["node_modules"]
+}
+```
+
+## ESLint Setup
+
+Next.js includes ESLint configuration out of the box. Install the dependencies:
+
+```bash
+npm install --save-dev eslint eslint-config-next
+```
+
+Create `.eslintrc.json`:
+
+```json filename=".eslintrc.json"
+{
+  "extends": "next/core-web-vitals"
+}
+```
+
+## next.config.js
+
+The `next.config.js` file at the root of your project configures Next.js behavior:
+
+```js filename="next.config.js"
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  reactStrictMode: true,
+}
+
+module.exports = nextConfig
+```
+
+## Directory Structure After Setup
+
+```
+my-app/
+├── pages/
+│   ├── _app.tsx
+│   ├── _document.tsx
+│   └── index.tsx
+├── public/
+│   └── favicon.ico
+├── styles/
+│   └── globals.css
+├── .eslintrc.json
+├── next.config.js
+├── package.json
+└── tsconfig.json
+```
+
+<Tip>
+  Run `next dev --turbopack` to use the Turbopack bundler for faster development builds.
+</Tip>

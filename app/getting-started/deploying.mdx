@@ -1,0 +1,119 @@
+---
+title: Deploying
+description: Learn how to deploy your Next.js application to a Node.js server, Docker container, static export, or a managed platform.
+---
+
+Next.js can be deployed as a Node.js server, Docker container, static export, or adapted to run on different platforms.
+
+| Deployment option | Feature support |
+| --- | --- |
+| [Node.js server](#nodejs-server) | All |
+| [Docker container](#docker) | All |
+| [Static export](#static-export) | Limited |
+| [Adapters](#adapters) | Platform-specific |
+
+## Node.js server
+
+Next.js can be deployed to any provider that supports Node.js. Ensure your `package.json` has the `build` and `start` scripts:
+
+```json package.json
+{
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  }
+}
+```
+
+Then run:
+
+<Steps>
+  <Step title="Build the application">
+    ```bash
+    npm run build
+    ```
+  </Step>
+  <Step title="Start the production server">
+    ```bash
+    npm run start
+    ```
+  </Step>
+</Steps>
+
+Node.js deployments support all Next.js features. Learn how to [configure them](/app/guides/self-hosting) for your infrastructure.
+
+### Templates
+
+<CardGroup cols={2}>
+  <Card title="Flightcontrol" href="https://github.com/nextjs/deploy-flightcontrol">Deploy to Flightcontrol</Card>
+  <Card title="Railway" href="https://github.com/nextjs/deploy-railway">Deploy to Railway</Card>
+  <Card title="Replit" href="https://github.com/nextjs/deploy-replit">Deploy to Replit</Card>
+  <Card title="Hostinger" href="https://github.com/hostinger/deploy-nextjs">Deploy to Hostinger</Card>
+</CardGroup>
+
+## Docker
+
+Next.js can be deployed to any provider that supports [Docker](https://www.docker.com/) containers, including Kubernetes and cloud providers.
+
+Docker deployments support all Next.js features. Learn how to [configure them](/app/guides/self-hosting) for your infrastructure.
+
+<Note>
+For development on Mac and Windows, use local development (`npm run dev`) instead of Docker for better performance. [Learn more](/app/getting-started/installation).
+</Note>
+
+### Templates
+
+<CardGroup cols={2}>
+  <Card title="Docker Standalone" href="https://github.com/vercel/next.js/tree/canary/examples/with-docker">
+    Deploy with `output: "standalone"` to generate a minimal Docker image.
+  </Card>
+  <Card title="Docker Static Export" href="https://github.com/vercel/next.js/tree/canary/examples/with-docker-export-output">
+    Deploy a fully static app using `output: "export"`.
+  </Card>
+  <Card title="Docker Multi-Environment" href="https://github.com/vercel/next.js/tree/canary/examples/with-docker-multi-env">
+    Separate Docker configs for dev, staging, and production.
+  </Card>
+  <Card title="DigitalOcean" href="https://github.com/nextjs/deploy-digitalocean">Deploy to DigitalOcean</Card>
+  <Card title="Fly.io" href="https://github.com/nextjs/deploy-fly">Deploy to Fly.io</Card>
+  <Card title="Google Cloud Run" href="https://github.com/nextjs/deploy-google-cloud-run">Deploy to Google Cloud Run</Card>
+</CardGroup>
+
+## Static export
+
+Next.js supports [static exports](/app/guides/static-exports) to deploy as HTML/CSS/JS assets on any web server (AWS S3, Nginx, Apache, etc.).
+
+<Warning>
+Running as a static export does not support Next.js features that require a server (e.g. Server Components with dynamic data, Server Actions, API routes). [Learn more](/app/guides/static-exports#unsupported-features).
+</Warning>
+
+### Templates
+
+<Card title="GitHub Pages" href="https://github.com/nextjs/deploy-github-pages">
+  Deploy a static Next.js site to GitHub Pages.
+</Card>
+
+## Adapters
+
+Next.js can be adapted to run on different platforms. Refer to each provider's documentation for supported features:
+
+<CardGroup cols={2}>
+  <Card title="Vercel" href="https://vercel.com/docs/frameworks/nextjs">
+    The platform built by the creators of Next.js. Zero-config deployments.
+  </Card>
+  <Card title="Netlify" href="https://docs.netlify.com/frameworks/next-js/overview/#next-js-support-on-netlify">
+    Deploy with the Netlify Next.js adapter.
+  </Card>
+  <Card title="Cloudflare" href="https://developers.cloudflare.com/workers/frameworks/framework-guides/nextjs">
+    Deploy to Cloudflare Workers.
+  </Card>
+  <Card title="AWS Amplify" href="https://docs.amplify.aws/nextjs/start/quickstart/nextjs-app-router-client-components">
+    Deploy to AWS Amplify Hosting.
+  </Card>
+  <Card title="Firebase App Hosting" href="https://firebase.google.com/app/introduction-hosting/get-started">
+    Deploy to Firebase App Hosting.
+  </Card>
+  <Card title="Deno Deploy" href="https://docs.deno.com/examples/next_tutorial">
+    Deploy to Deno Deploy.
+  </Card>
+</CardGroup>

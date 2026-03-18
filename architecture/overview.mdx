@@ -1,0 +1,136 @@
+---
+title: Architecture Overview
+description: How Next.js works under the hood — rendering pipeline, server/client split, and request lifecycle.
+---
+
+Next.js is a full-stack React framework built around a layered architecture that spans from the Rust-based compiler and bundler through the Node.js server runtime to the React rendering pipeline in the browser. Understanding how these layers interact helps you make informed decisions about data fetching, rendering strategies, and performance optimization.
+
+## Core layers
+
+<CardGroup cols={2}>
+  <Card title="Compiler" icon="bolt" href="/architecture/compiler">
+    SWC-based Rust compiler that transforms and minifies JavaScript/TypeScript, replacing Babel and Terser.
+  </Card>
+  <Card title="Turbopack" icon="package" href="/architecture/turbopack">
+    Incremental Rust bundler built into Next.js. Default bundler for both `next dev` and `next build`.
+  </Card>
+  <Card title="Fast Refresh" icon="rotate-ccw" href="/architecture/fast-refresh">
+    Hot module reloading that preserves React component state during development edits.
+  </Card>
+  <Card title="Supported Browsers" icon="globe" href="/architecture/supported-browsers">
+    Modern browser targets, built-in polyfills, and JavaScript language feature support.
+  </Card>
+</CardGroup>
+
+## Rendering pipeline
+
+Next.js supports multiple rendering strategies. The rendering pipeline determines when and where HTML is produced for a given route.
+
+<AccordionGroup>
+  <Accordion title="Static rendering (default)">
+    Routes are rendered at build time and cached. The output is a static HTML file served from a CDN. This is the default behavior for pages that do not use dynamic APIs such as `cookies()`, `headers()`, or `searchParams`.
+
+    Static rendering produces the fastest possible time-to-first-byte because responses are served from cache without hitting the server.
+  </Accordion>
+  <Accordion title="Dynamic rendering">
+    Routes are rendered at request time on the server. Next.js opts a route into dynamic rendering automatically when it detects the use of dynamic APIs or uncached data fetches.
+
+    Dynamic rendering allows you to access request-specific data such as cookies, headers, and search parameters.
+  </Accordion>
+  <Accordion title="Streaming">
+    HTML is sent to the browser incrementally as server components finish rendering. React Suspense boundaries define where streaming chunks begin and end.
+
+    Streaming reduces the time to display the first meaningful content, especially for pages that depend on slow data sources.
+  </Accordion>
+  <Accordion title="Client rendering">
+    Components marked with the `'use client'` directive are rendered in the browser. Client components can use browser APIs, React state, and event handlers.
+
+    Next.js pre-renders client components on the server to HTML on the initial request, then hydrates them in the browser.
+  </Accordion>
+</AccordionGroup>
+
+## Server and client split
+
+Next.js implements the React Server Components model. The boundary between server and client code is explicit and enforced by the compiler.
+
+| | Server components | Client components |
+|---|---|---|
+| **Rendered on** | Server (build time or request time) | Server (initial) + Browser (hydration) |
+| **Can use** | `async`/`await`, server APIs, direct database access | `useState`, `useEffect`, browser APIs, event handlers |
+| **Bundle size** | Not included in JS bundle | Included in JS bundle |
+| **Directive** | Default (no directive needed) | `'use client'` at top of file |
+
+<Note>
+  Server components can import client components, but client components cannot import server components. Data flows down from server to client via props.
+</Note>
+
+## Request lifecycle
+
+The following describes what happens when a browser requests a Next.js page:
+
+<Steps>
+  <Step title="Request arrives at the server">
+    The Next.js server (Node.js) receives the HTTP request. The router matches the URL to a page or API route.
+  </Step>
+  <Step title="Route segment evaluation">
+    Next.js evaluates whether the matched route is statically cached or requires dynamic rendering. Dynamic APIs such as `cookies()` or `headers()` trigger dynamic rendering.
+  </Step>
+  <Step title="React Server Component rendering">
+    The server renders the React Server Component tree. Data fetches in `async` server components run in parallel where possible. `Suspense` boundaries define streaming chunks.
+  </Step>
+  <Step title="HTML streaming">
+    React streams the rendered output as HTML to the browser. Content outside `Suspense` boundaries is sent first; suspended content follows as it resolves.
+  </Step>
+  <Step title="Client hydration">
+    The browser downloads the JavaScript bundle for client components. React hydrates the server-rendered HTML, attaching event listeners and initializing state.
+  </Step>
+  <Step title="Client-side navigation">
+    Subsequent navigations within the app use the client-side router. Only the changed route segments are re-fetched and re-rendered, not the full page.
+  </Step>
+</Steps>
+
+## Build output
+
+Running `next build` produces a `.next` directory with the following structure:
+
+```
+.next/
+├── cache/               # Persistent build cache (Turbopack or webpack)
+├── server/              # Server-side bundles and HTML files
+│   ├── app/             # App Router pages
+│   └── pages/           # Pages Router pages
+├── static/              # Client-side bundles, images, and fonts
+│   ├── chunks/          # JavaScript chunks
+│   ├── css/             # CSS files
+│   └── media/           # Optimized media assets
+└── BUILD_ID             # Unique identifier for the build
+```
+
+## Monorepo structure
+
+The Next.js codebase is a pnpm monorepo. The primary packages are:
+
+| Package | Description |
+|---|---|
+| `packages/next` | The main `next` npm package |
+| `packages/next-swc` | Native Rust bindings (SWC transforms) |
+| `crates/next-custom-transforms` | Next.js-specific SWC transform visitors |
+| `crates/next-core` | Turbopack features for Next.js core functionality |
+| `turbopack/` | Turbopack bundler (Rust, maintained as a git subtree) |
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Compiler" href="/architecture/compiler">
+    Learn about the SWC-based compiler and the transforms it applies.
+  </Card>
+  <Card title="Turbopack" href="/architecture/turbopack">
+    Learn about the incremental bundler built into Next.js.
+  </Card>
+  <Card title="Fast Refresh" href="/architecture/fast-refresh">
+    Understand how hot module reloading works in development.
+  </Card>
+  <Card title="Supported Browsers" href="/architecture/supported-browsers">
+    Review browser targets and polyfill behavior.
+  </Card>
+</CardGroup>

@@ -1,0 +1,197 @@
+---
+title: Rendering
+description: Learn about rendering strategies in the Next.js Pages Router — SSG, SSR, ISR, and client-side rendering — and when to use each.
+---
+
+Next.js Pages Router supports four rendering strategies. You can choose a different strategy per page.
+
+## Static Site Generation (SSG)
+
+HTML is generated **at build time** and reused on every request. It can be cached by a CDN and is the fastest rendering strategy.
+
+### Without Data
+
+Pages without a data-fetching export are automatically statically generated:
+
+```tsx filename="pages/about.tsx"
+export default function About() {
+  return <div>About Us</div>
+}
+```
+
+### With `getStaticProps`
+
+Fetch external data at build time:
+
+```tsx filename="pages/blog.tsx"
+export default function Blog({ posts }) {
+  return (
+    <ul>
+      {posts.map((post) => (
+        <li key={post.id}>{post.title}</li>
+      ))}
+    </ul>
+  )
+}
+
+export async function getStaticProps() {
+  const res = await fetch('https://api.example.com/posts')
+  const posts = await res.json()
+  return { props: { posts } }
+}
+```
+
+### When to Use SSG
+
+- Marketing pages, blog posts, documentation
+- E-commerce product listings
+- Pages that can be pre-rendered without user-specific data
+
+<Tip>
+  Ask yourself: "Can this page be pre-rendered before any user visits?" If yes, use SSG.
+</Tip>
+
+## Server-Side Rendering (SSR)
+
+HTML is generated **on every request** using `getServerSideProps`.
+
+```tsx filename="pages/dashboard.tsx"
+export default function Dashboard({ data }) {
+  return <div>{data.message}</div>
+}
+
+export async function getServerSideProps() {
+  const res = await fetch('https://api.example.com/data')
+  const data = await res.json()
+  return { props: { data } }
+}
+```
+
+SSR is useful when:
+- The page contains personalized data (based on auth, cookies, or geolocation)
+- Data must be up-to-date on every visit
+- You need access to request headers
+
+<Note>
+  SSR has higher Time to First Byte (TTFB) than SSG because the server must fetch data before responding.
+</Note>
+
+### Caching SSR Responses
+
+You can add cache headers to reduce server load:
+
+```tsx
+export async function getServerSideProps({ req, res }) {
+  res.setHeader(
+    'Cache-Control',
+    'public, s-maxage=10, stale-while-revalidate=59'
+  )
+  return { props: {} }
+}
+```
+
+## Incremental Static Regeneration (ISR)
+
+ISR lets you update static pages **after** the site is built, without redeploying. Add `revalidate` to `getStaticProps`:
+
+```tsx filename="pages/products/[id].tsx"
+export async function getStaticProps({ params }) {
+  const res = await fetch(`https://api.example.com/products/${params.id}`)
+  const product = await res.json()
+
+  return {
+    props: { product },
+    revalidate: 60, // Regenerate page at most once every 60 seconds
+  }
+}
+
+export async function getStaticPaths() {
+  return {
+    paths: [],
+    fallback: 'blocking',
+  }
+}
+```
+
+### How ISR Works
+
+1. A page is generated at build time (or on first request when `fallback: 'blocking'`)
+2. Requests within the `revalidate` window serve the cached page
+3. After `revalidate` seconds, the next request triggers background regeneration
+4. The new page replaces the cached version
+
+### On-demand ISR
+
+Trigger revalidation from an API route:
+
+```ts filename="pages/api/revalidate.ts"
+import type { NextApiRequest, NextApiResponse } from 'next'
+
+export default async function handler(
+  req: NextApiRequest,
+  res: NextApiResponse
+) {
+  if (req.query.secret !== process.env.MY_SECRET_TOKEN) {
+    return res.status(401).json({ message: 'Invalid token' })
+  }
+
+  try {
+    await res.revalidate('/path-to-revalidate')
+    return res.json({ revalidated: true })
+  } catch (err) {
+    return res.status(500).send('Error revalidating')
+  }
+}
+```
+
+## Client-Side Rendering (CSR)
+
+Pages are served as a static shell, and data is fetched in the browser after load. Best for dashboards, user-specific data, and content that doesn't need SEO.
+
+```tsx filename="pages/profile.tsx"
+import { useEffect, useState } from 'react'
+
+export default function Profile() {
+  const [user, setUser] = useState(null)
+
+  useEffect(() => {
+    fetch('/api/user')
+      .then((res) => res.json())
+      .then((data) => setUser(data))
+  }, [])
+
+  if (!user) return <p>Loading...</p>
+  return <p>Hello, {user.name}!</p>
+}
+```
+
+### Using SWR for CSR
+
+```tsx
+import useSWR from 'swr'
+
+const fetcher = (url: string) => fetch(url).then((r) => r.json())
+
+export default function Profile() {
+  const { data, error, isLoading } = useSWR('/api/user', fetcher)
+
+  if (isLoading) return <p>Loading...</p>
+  if (error) return <p>Failed to load.</p>
+  return <p>Hello, {data.name}!</p>
+}
+```
+
+## Automatic Static Optimization
+
+Next.js automatically statically optimizes pages that have no blocking data requirements (no `getServerSideProps` or `getInitialProps`). These pages are pre-rendered to static HTML at build time.
+
+You can detect when a page is statically optimized by checking if `router.isReady` is `true` before reading `router.query`.
+
+## Comparison
+
+| Strategy | HTML Generated | CDN Cacheable | Freshness | Best For |
+|---|---|---|---|---|
+| SSG | Build time | Yes | Stale until rebuild | Marketing, blogs, docs |
+| ISR | Build + on-demand | Yes | Configurable | Product pages, news |
+| SSR | Each request | No | Always fresh | Dashboards, auth pages |
+| CSR | In browser | Partial | Always fresh | User-specific data |

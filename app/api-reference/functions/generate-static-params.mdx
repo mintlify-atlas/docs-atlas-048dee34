@@ -1,0 +1,153 @@
+---
+title: generateStaticParams
+description: API reference for generateStaticParams to statically generate route segments at build time.
+---
+
+`generateStaticParams` is used with [dynamic route segments](/app/api-reference/file-conventions/page) to statically pre-generate routes at build time instead of on-demand at request time.
+
+```tsx
+// app/blog/[slug]/page.tsx
+export async function generateStaticParams() {
+  const posts = await fetch('https://.../posts').then((res) => res.json())
+
+  return posts.map((post) => ({
+    slug: post.slug,
+  }))
+}
+
+export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params
+  // ...
+}
+```
+
+<Note>
+  `generateStaticParams` can be used in `page.tsx`, `layout.tsx`, and `route.ts` files.
+</Note>
+
+## Parameters
+
+<ParamField path="params" type="object">
+  Optional. When multiple dynamic segments in a route each define `generateStaticParams`, the child function receives the parent's `params` so it can generate child-specific segments.
+</ParamField>
+
+## Returns
+
+An array of objects, where each object represents the dynamic segments for one route.
+
+| Route | Return type |
+|-------|-------------|
+| `/product/[id]` | `{ id: string }[]` |
+| `/products/[category]/[product]` | `{ category: string, product: string }[]` |
+| `/products/[...slug]` | `{ slug: string[] }[]` |
+
+## Segment types
+
+### Single dynamic segment
+
+```tsx
+export function generateStaticParams() {
+  return [{ id: '1' }, { id: '2' }, { id: '3' }]
+}
+// Generates: /product/1, /product/2, /product/3
+```
+
+### Multiple dynamic segments
+
+```tsx
+export function generateStaticParams() {
+  return [
+    { category: 'a', product: '1' },
+    { category: 'b', product: '2' },
+  ]
+}
+```
+
+### Catch-all segment
+
+```tsx
+export function generateStaticParams() {
+  return [
+    { slug: ['a', '1'] },
+    { slug: ['b', '2'] },
+  ]
+}
+```
+
+## Prerendering strategies
+
+<Tabs>
+  <Tab title="All paths at build">
+    ```tsx
+    export async function generateStaticParams() {
+      const posts = await fetch('https://.../posts').then((r) => r.json())
+      return posts.map((post) => ({ slug: post.slug }))
+    }
+    ```
+  </Tab>
+  <Tab title="Subset at build">
+    ```tsx
+    export async function generateStaticParams() {
+      const posts = await fetch('https://.../posts').then((r) => r.json())
+      // Only first 10 at build; rest generated on-demand
+      return posts.slice(0, 10).map((post) => ({ slug: post.slug }))
+    }
+    ```
+  </Tab>
+  <Tab title="All paths at runtime">
+    ```tsx
+    // Return empty array — no static paths, all generated on-demand
+    export async function generateStaticParams() {
+      return []
+    }
+    ```
+  </Tab>
+</Tabs>
+
+Use `export const dynamicParams = false` to make unspecified paths return 404 instead of rendering on-demand.
+
+## Multiple dynamic segments in a route
+
+You can generate params from the **bottom up** (child page generates all segments):
+
+```tsx
+// app/products/[category]/[product]/page.tsx
+export async function generateStaticParams() {
+  const products = await fetch('https://.../products').then((r) => r.json())
+
+  return products.map((product) => ({
+    category: product.category.slug,
+    product: product.id,
+  }))
+}
+```
+
+Or **top down** (parent generates first, child uses parent params):
+
+```tsx
+// app/products/[category]/layout.tsx
+export async function generateStaticParams() {
+  const products = await fetch('https://.../products').then((r) => r.json())
+  return products.map((p) => ({ category: p.category.slug }))
+}
+
+// app/products/[category]/[product]/page.tsx
+export async function generateStaticParams({ params: { category } }) {
+  const products = await fetch(`https://.../products?category=${category}`).then((r) => r.json())
+  return products.map((p) => ({ product: p.id }))
+}
+```
+
+## Good to Know
+
+- `fetch` requests inside `generateStaticParams` are automatically memoized across all `generate`-prefixed functions and Server Components.
+- During `next dev`, `generateStaticParams` runs when you navigate to a route.
+- During `next build`, it runs before layouts and pages are generated.
+- During ISR revalidation, `generateStaticParams` is not called again.
+- `generateStaticParams` replaces `getStaticPaths` from the Pages Router.
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v13.0.0` | `generateStaticParams` introduced. |

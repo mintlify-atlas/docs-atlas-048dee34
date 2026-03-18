@@ -1,0 +1,235 @@
+---
+title: Data Fetching
+description: Learn about the data fetching strategies available in the Pages Router — getStaticProps, getServerSideProps, getStaticPaths, client-side fetching with SWR, and getInitialProps.
+---
+
+The Pages Router provides several data fetching strategies that let you choose how each page's data is fetched and when the HTML is generated.
+
+<CardGroup cols={2}>
+  <Card title="getStaticProps" icon="clock">
+    Fetch data at **build time** — ideal for content that doesn't change often.
+  </Card>
+  <Card title="getServerSideProps" icon="server">
+    Fetch data on **every request** — ideal for personalized or real-time data.
+  </Card>
+  <Card title="getStaticPaths" icon="list">
+    Define which **dynamic routes** to pre-render at build time.
+  </Card>
+  <Card title="Client-side" icon="monitor">
+    Fetch data in the browser with `useEffect` or SWR.
+  </Card>
+</CardGroup>
+
+## getStaticProps
+
+Use `getStaticProps` for Static Site Generation (SSG). The page is pre-rendered at build time.
+
+```tsx filename="pages/blog.tsx"
+import type { GetStaticProps, InferGetStaticPropsType } from 'next'
+
+type Post = { id: number; title: string }
+
+export const getStaticProps = (async () => {
+  const res = await fetch('https://api.example.com/posts')
+  const posts: Post[] = await res.json()
+  return { props: { posts } }
+}) satisfies GetStaticProps<{ posts: Post[] }>
+
+export default function Blog({
+  posts,
+}: InferGetStaticPropsType<typeof getStaticProps>) {
+  return (
+    <ul>
+      {posts.map((post) => (
+        <li key={post.id}>{post.title}</li>
+      ))}
+    </ul>
+  )
+}
+```
+
+### When to Use
+
+- Data is available at build time (CMS, database, filesystem)
+- Data can be publicly cached (not user-specific)
+- Page must be fast — HTML and JSON are CDN-cacheable
+- SEO is important
+
+### Return Values
+
+| Property | Type | Description |
+|---|---|---|
+| `props` | `object` | Props passed to the page component |
+| `revalidate` | `number` | Seconds before re-generation (ISR) |
+| `notFound` | `boolean` | Return a 404 page |
+| `redirect` | `{ destination, permanent }` | Redirect to another route |
+
+### Incremental Static Regeneration (ISR)
+
+Add a `revalidate` value to regenerate the page in the background:
+
+```tsx
+export async function getStaticProps() {
+  const res = await fetch('https://api.example.com/posts')
+  const posts = await res.json()
+
+  return {
+    props: { posts },
+    revalidate: 60, // Re-generate at most once every 60 seconds
+  }
+}
+```
+
+## getStaticPaths
+
+Dynamic routes with `getStaticProps` also need `getStaticPaths` to specify which paths to pre-render.
+
+```tsx filename="pages/blog/[slug].tsx"
+import type { GetStaticPaths, GetStaticProps } from 'next'
+
+export const getStaticPaths = (async () => {
+  const res = await fetch('https://api.example.com/posts')
+  const posts = await res.json()
+
+  const paths = posts.map((post: { slug: string }) => ({
+    params: { slug: post.slug },
+  }))
+
+  return {
+    paths,
+    fallback: false, // 404 for unknown paths
+  }
+}) satisfies GetStaticPaths
+
+export const getStaticProps = (async ({ params }) => {
+  const res = await fetch(`https://api.example.com/posts/${params!.slug}`)
+  const post = await res.json()
+  return { props: { post } }
+}) satisfies GetStaticProps
+
+export default function Post({ post }: { post: { title: string; body: string } }) {
+  return (
+    <article>
+      <h1>{post.title}</h1>
+      <p>{post.body}</p>
+    </article>
+  )
+}
+```
+
+### `fallback` Options
+
+| Value | Behavior |
+|---|---|
+| `false` | Paths not in `paths` return 404 |
+| `true` | Unknown paths show a loading fallback, then render |
+| `'blocking'` | Unknown paths block until HTML is generated (SSR-like) |
+
+## getServerSideProps
+
+Use `getServerSideProps` for Server-Side Rendering (SSR). The page is generated on every request.
+
+```tsx filename="pages/profile.tsx"
+import type { GetServerSideProps, InferGetServerSidePropsType } from 'next'
+
+type User = { name: string; email: string }
+
+export const getServerSideProps = (async (context) => {
+  const { req } = context
+  const token = req.cookies['auth-token']
+
+  if (!token) {
+    return { redirect: { destination: '/login', permanent: false } }
+  }
+
+  const res = await fetch('https://api.example.com/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  const user: User = await res.json()
+
+  return { props: { user } }
+}) satisfies GetServerSideProps<{ user: User }>
+
+export default function Profile({
+  user,
+}: InferGetServerSidePropsType<typeof getServerSideProps>) {
+  return <p>Welcome, {user.name}!</p>
+}
+```
+
+### Context Parameter
+
+| Property | Description |
+|---|---|
+| `params` | Route parameters for dynamic routes |
+| `req` | HTTP `IncomingMessage` with `cookies` |
+| `res` | HTTP `ServerResponse` |
+| `query` | Query string object |
+| `locale` | Active locale |
+
+### When to Use
+
+- Data depends on the request (authentication tokens, user-specific data)
+- Data must be fresh on every request
+- You need access to request headers or cookies
+
+<Warning>
+  `getServerSideProps` cannot be cached by a CDN by default and is slower than SSG. Use `getStaticProps` with ISR when possible.
+</Warning>
+
+## Client-side Fetching with SWR
+
+For data that doesn't need to be pre-rendered, fetch it on the client using [SWR](https://swr.vercel.app/):
+
+```tsx
+import useSWR from 'swr'
+
+const fetcher = (url: string) => fetch(url).then((r) => r.json())
+
+export default function Dashboard() {
+  const { data, error, isLoading } = useSWR('/api/user', fetcher)
+
+  if (isLoading) return <p>Loading...</p>
+  if (error) return <p>Error loading data.</p>
+
+  return <p>Hello, {data.name}!</p>
+}
+```
+
+Install SWR:
+
+```bash
+npm install swr
+```
+
+## getInitialProps (Legacy)
+
+`getInitialProps` is a legacy API that runs on both the server and client. Prefer `getStaticProps` or `getServerSideProps` for new code.
+
+```tsx filename="pages/index.tsx"
+import type { NextPageContext } from 'next'
+
+Page.getInitialProps = async (ctx: NextPageContext) => {
+  const res = await fetch('https://api.github.com/repos/vercel/next.js')
+  const json = await res.json()
+  return { stars: json.stargazers_count }
+}
+
+export default function Page({ stars }: { stars: number }) {
+  return <p>Next.js has {stars} stars!</p>
+}
+```
+
+<Warning>
+  Using `getInitialProps` in `_app.tsx` disables Automatic Static Optimization for all pages.
+</Warning>
+
+## Comparison
+
+| | `getStaticProps` | `getServerSideProps` | Client-side |
+|---|---|---|---|
+| When | Build time | Each request | In browser |
+| CDN cacheable | Yes | No | N/A |
+| Access to `req`/`res` | No | Yes | No |
+| SEO | Yes | Yes | No |
+| Speed | Fastest | Slower | Varies |

@@ -1,0 +1,153 @@
+---
+title: "Debugging"
+description: "Learn how to debug your Next.js application using VS Code, Chrome DevTools, and built-in debugging tools."
+---
+
+Next.js provides several ways to debug your application.
+
+## VS Code debugger
+
+Create a `.vscode/launch.json` configuration:
+
+```json .vscode/launch.json
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Next.js: debug server-side",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev"
+    },
+    {
+      "name": "Next.js: debug client-side",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:3000"
+    },
+    {
+      "name": "Next.js: debug full stack",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev",
+      "serverReadyAction": {
+        "pattern": "- Local:.+(https?://.+)",
+        "uriFormat": "%s",
+        "action": "debugWithChrome"
+      }
+    }
+  ]
+}
+```
+
+Set breakpoints in your code and press **F5** to start debugging.
+
+## Node.js inspector
+
+Start the dev server with the Node.js debugger:
+
+```bash
+NODE_OPTIONS='--inspect' next dev
+```
+
+Then open `chrome://inspect` in Chrome and click "Open dedicated DevTools for Node".
+
+## Debug logging
+
+Enable verbose debug output:
+
+```bash
+DEBUG=next:* next dev
+```
+
+Specific debug namespaces:
+
+| Namespace | Description |
+|-----------|-------------|
+| `next:*` | All Next.js debug output |
+| `next:router:*` | Router-related logs |
+| `next:build:*` | Build process logs |
+| `next:server:*` | Server logs |
+
+## Source maps
+
+Next.js enables source maps in development by default. For production source maps:
+
+```js next.config.js
+module.exports = {
+  productionBrowserSourceMaps: true,
+}
+```
+
+<Warning>
+Production source maps increase bundle size and expose your source code. Consider whether this is appropriate for your application.
+</Warning>
+
+## React DevTools
+
+Install the [React DevTools browser extension](https://react.dev/learn/react-developer-tools) to:
+
+- Inspect the component tree
+- View props and state
+- Profile component rendering performance
+- Identify unnecessary re-renders
+
+## Network debugging
+
+Check which data fetches are happening by looking at network requests. In the App Router:
+
+- Server Components data fetches appear in the terminal (server-side)
+- Client Component fetches appear in Browser DevTools Network tab
+
+## Build analysis
+
+Analyze your bundle to identify large dependencies:
+
+```bash
+npm install @next/bundle-analyzer
+```
+
+```js next.config.js
+const withBundleAnalyzer = require('@next/bundle-analyzer')({
+  enabled: process.env.ANALYZE === 'true',
+})
+
+module.exports = withBundleAnalyzer({})
+```
+
+```bash
+ANALYZE=true npm run build
+```
+
+## Common issues
+
+<AccordionGroup>
+  <Accordion title="Hydration errors">
+    Hydration errors occur when the server-rendered HTML doesn't match the client render. Common causes:
+    - Using `typeof window !== 'undefined'` checks that differ between server and client
+    - Using `Date.now()` or `Math.random()` without seeding
+    - Browser extensions that modify the DOM
+
+    Fix by using `useEffect` for browser-only code or the `suppressHydrationWarning` prop.
+  </Accordion>
+  <Accordion title="Module not found errors">
+    If you see `Module not found: Can't resolve '...'`:
+    - Check that the import path is correct (case-sensitive on Linux)
+    - Ensure the package is installed
+    - Check your `tsconfig.json` path aliases
+  </Accordion>
+  <Accordion title="CORS errors in Route Handlers">
+    Add CORS headers to your Route Handler:
+    ```ts app/api/route.ts
+    export async function OPTIONS() {
+      return new Response(null, {
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+        },
+      })
+    }
+    ```
+  </Accordion>
+</AccordionGroup>

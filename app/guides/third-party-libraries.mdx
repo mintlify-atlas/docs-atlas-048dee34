@@ -1,0 +1,135 @@
+---
+title: "Third-Party Libraries"
+description: "Optimize third-party scripts and integrations in your Next.js application."
+---
+
+Next.js provides tools to efficiently load third-party scripts and integrations without sacrificing performance.
+
+## `next/script`
+
+The `<Script>` component optimizes script loading with a `strategy` prop:
+
+```tsx app/layout.tsx
+import Script from 'next/script'
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html>
+      <body>{children}</body>
+      <Script
+        src="https://example.com/analytics.js"
+        strategy="lazyOnload"
+      />
+    </html>
+  )
+}
+```
+
+### Script strategies
+
+| Strategy | When it loads | Use case |
+|----------|--------------|----------|
+| `beforeInteractive` | Before page hydration | Critical scripts that must run before anything else |
+| `afterInteractive` | After page hydration | Tag managers, analytics that need the DOM |
+| `lazyOnload` | During browser idle time | Low-priority scripts (chat widgets, social buttons) |
+| `worker` | In a web worker | CPU-intensive scripts (requires Partytown) |
+
+## `@next/third-parties`
+
+The `@next/third-parties` package provides optimized wrappers for popular services:
+
+```bash
+npm install @next/third-parties
+```
+
+### Google Analytics
+
+```tsx app/layout.tsx
+import { GoogleAnalytics } from '@next/third-parties/google'
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html>
+      <body>{children}</body>
+      <GoogleAnalytics gaId="G-XXXXXXXXXX" />
+    </html>
+  )
+}
+```
+
+### Google Tag Manager
+
+```tsx app/layout.tsx
+import { GoogleTagManager } from '@next/third-parties/google'
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html>
+      <body>
+        <GoogleTagManager gtmId="GTM-XXXXXXX" />
+        {children}
+      </body>
+    </html>
+  )
+}
+```
+
+### YouTube Embed
+
+```tsx app/blog/video-post.tsx
+import { YouTubeEmbed } from '@next/third-parties/google'
+
+export default function VideoPost() {
+  return (
+    <YouTubeEmbed
+      videoid="dQw4w9WgXcQ"
+      height={400}
+      params="controls=0"
+    />
+  )
+}
+```
+
+### Google Maps Embed
+
+```tsx app/contact/page.tsx
+import { GoogleMapsEmbed } from '@next/third-parties/google'
+
+export default function ContactPage() {
+  return (
+    <GoogleMapsEmbed
+      apiKey={process.env.GOOGLE_MAPS_API_KEY!}
+      height={400}
+      width="100%"
+      mode="place"
+      q="Next.js+HQ+San+Francisco"
+    />
+  )
+}
+```
+
+## Dynamic imports
+
+Lazy-load heavy components or libraries with client-side rendering:
+
+```tsx app/page.tsx
+import dynamic from 'next/dynamic'
+
+const HeavyChart = dynamic(() => import('@/components/Chart'), {
+  loading: () => <p>Loading chart...</p>,
+  ssr: false, // Only render in browser
+})
+
+export default function Page() {
+  return (
+    <main>
+      <h1>Dashboard</h1>
+      <HeavyChart />
+    </main>
+  )
+}
+```
+
+<Tip>
+Use `ssr: false` for libraries that rely on browser APIs (`window`, `document`) that aren't available during server rendering.
+</Tip>

@@ -1,0 +1,151 @@
+---
+title: "Fonts"
+description: "Optimize fonts in your Next.js application using next/font for zero layout shift and self-hosted delivery."
+---
+
+`next/font` automatically optimizes fonts and eliminates external network requests for improved privacy and performance. Fonts are self-hosted at build time — no requests to Google's servers at runtime.
+
+## Google Fonts
+
+Import any [Google Font](https://fonts.google.com/) directly from `next/font/google`:
+
+```tsx app/layout.tsx
+import { Inter } from 'next/font/google'
+
+const inter = Inter({
+  subsets: ['latin'],
+  display: 'swap',
+})
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  return (
+    <html lang="en" className={inter.className}>
+      <body>{children}</body>
+    </html>
+  )
+}
+```
+
+## Variable fonts
+
+Variable fonts are recommended — they load a single file for all weights:
+
+```tsx app/layout.tsx
+import { Inter } from 'next/font/google'
+
+const inter = Inter({
+  subsets: ['latin'],
+  // No need to specify weight for variable fonts
+})
+```
+
+## Non-variable fonts
+
+For non-variable fonts, specify the weight (or an array of weights):
+
+```tsx app/layout.tsx
+import { Roboto } from 'next/font/google'
+
+const roboto = Roboto({
+  weight: ['400', '700'],
+  subsets: ['latin'],
+  display: 'swap',
+})
+```
+
+## Local fonts
+
+Host your own font files using `next/font/local`:
+
+```tsx app/layout.tsx
+import localFont from 'next/font/local'
+
+const myFont = localFont({
+  src: './fonts/MyFont.woff2',
+  display: 'swap',
+})
+
+// Multiple font files
+const myFont = localFont({
+  src: [
+    { path: './fonts/MyFont-Regular.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/MyFont-Bold.woff2', weight: '700', style: 'normal' },
+    { path: './fonts/MyFont-Italic.woff2', weight: '400', style: 'italic' },
+  ],
+})
+```
+
+## Using CSS variables
+
+Use a CSS variable to apply the font through Tailwind or custom CSS:
+
+```tsx app/layout.tsx
+import { Inter, Roboto_Mono } from 'next/font/google'
+
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+})
+
+const robotoMono = Roboto_Mono({
+  subsets: ['latin'],
+  variable: '--font-roboto-mono',
+})
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={`${inter.variable} ${robotoMono.variable}`}>
+      <body>{children}</body>
+    </html>
+  )
+}
+```
+
+```css app/globals.css
+body {
+  font-family: var(--font-inter);
+}
+
+code {
+  font-family: var(--font-roboto-mono);
+}
+```
+
+## With Tailwind CSS
+
+Configure CSS variables in Tailwind:
+
+```tsx app/layout.tsx
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+})
+```
+
+```css app/globals.css
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: var(--font-inter);
+}
+```
+
+Then use `font-sans` in your components:
+
+```tsx app/page.tsx
+export default function Page() {
+  return <p className="font-sans">Hello World</p>
+}
+```
+
+## Preloading
+
+Fonts are only preloaded for the pages where they are used. When added to the root layout, fonts are preloaded on every page.
+
+<Tip>
+Use `display: 'swap'` to prevent invisible text during font loading. The font will display with a fallback first, then swap to the custom font when loaded.
+</Tip>

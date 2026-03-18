@@ -1,0 +1,251 @@
+---
+title: Metadata Files
+description: Overview of the metadata file conventions in the Next.js App Router, including icons, Open Graph images, robots.txt, and sitemap.xml.
+---
+
+Next.js provides a set of special file conventions for defining metadata — information embedded in the `<head>` of your pages. These files are placed in the `app` directory and are automatically handled by Next.js.
+
+## File-Based Metadata
+
+### `favicon.ico`, `apple-icon.jpg`, `icon.jpg`
+
+Place icon files in the root `app/` directory to set favicons and app icons.
+
+| File | MIME Type | Description |
+| --- | --- | --- |
+| `favicon.ico` | `image/x-icon` | Browser tab favicon |
+| `icon.ico/.jpg/.jpeg/.png/.svg` | Matches extension | App icon |
+| `apple-icon.jpg/.jpeg/.png` | `image/png` | Apple touch icon |
+
+### `opengraph-image.jpg` and `twitter-image.jpg`
+
+Place Open Graph and Twitter image files in any route segment to set social sharing images.
+
+| File | MIME Type |
+| --- | --- |
+| `opengraph-image.jpg/.jpeg/.png/.gif` | `image/jpeg`, etc. |
+| `twitter-image.jpg/.jpeg/.png/.gif` | `image/jpeg`, etc. |
+
+### `robots.txt`
+
+Place a static `robots.txt` file in the root `app/` directory to control search engine crawlers.
+
+```txt title="app/robots.txt"
+User-Agent: *
+Allow: /
+Disallow: /private/
+
+Sitemap: https://www.example.com/sitemap.xml
+```
+
+### `sitemap.xml`
+
+Place a static `sitemap.xml` file in the root `app/` directory.
+
+```xml title="app/sitemap.xml"
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://www.example.com</loc>
+    <lastmod>2024-01-01</lastmod>
+  </url>
+</urlset>
+```
+
+## Code-Based Metadata
+
+### Metadata Object
+
+Export a `metadata` object from any `layout.js` or `page.js` file.
+
+```tsx title="app/layout.tsx"
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = {
+  title: 'My App',
+  description: 'Welcome to my application',
+  keywords: ['next.js', 'react'],
+  authors: [{ name: 'Jane Doe' }],
+  openGraph: {
+    title: 'My App',
+    description: 'Welcome to my application',
+    images: ['/og-image.jpg'],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'My App',
+  },
+}
+```
+
+### `generateMetadata` Function
+
+For dynamic metadata that depends on route params or fetched data, export a `generateMetadata` function.
+
+```tsx title="app/blog/[slug]/page.tsx"
+import type { Metadata } from 'next'
+
+type Props = {
+  params: Promise<{ slug: string }>
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params
+  const post = await fetch(`https://api.example.com/posts/${slug}`).then((r) =>
+    r.json()
+  )
+
+  return {
+    title: post.title,
+    description: post.excerpt,
+    openGraph: {
+      images: [post.coverImage],
+    },
+  }
+}
+
+export default async function Page({ params }: Props) {
+  const { slug } = await params
+  // ...
+}
+```
+
+### `generateStaticParams` + Metadata
+
+Combine `generateStaticParams` with `generateMetadata` to statically pre-generate metadata for dynamic routes.
+
+```tsx title="app/blog/[slug]/page.tsx"
+export async function generateStaticParams() {
+  const posts = await fetch('https://api.example.com/posts').then((r) =>
+    r.json()
+  )
+  return posts.map((post: { slug: string }) => ({ slug: post.slug }))
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>
+}): Promise<Metadata> {
+  const { slug } = await params
+  const post = await fetch(`https://api.example.com/posts/${slug}`).then(
+    (r) => r.json()
+  )
+  return { title: post.title }
+}
+```
+
+## Code-Generated Images
+
+### `opengraph-image.tsx` and `twitter-image.tsx`
+
+Generate Open Graph and Twitter images dynamically using the `ImageResponse` API.
+
+```tsx title="app/opengraph-image.tsx"
+import { ImageResponse } from 'next/og'
+
+export const runtime = 'edge'
+export const alt = 'My App'
+export const size = { width: 1200, height: 630 }
+export const contentType = 'image/png'
+
+export default async function Image() {
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: '100%',
+          height: '100%',
+          background: 'linear-gradient(to bottom, #1a1a2e, #16213e)',
+        }}
+      >
+        <h1 style={{ color: 'white', fontSize: 72 }}>My App</h1>
+      </div>
+    ),
+    { ...size }
+  )
+}
+```
+
+### `icon.tsx` and `apple-icon.tsx`
+
+Generate app icons programmatically.
+
+```tsx title="app/icon.tsx"
+import { ImageResponse } from 'next/og'
+
+export const size = { width: 32, height: 32 }
+export const contentType = 'image/png'
+
+export default function Icon() {
+  return new ImageResponse(
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        background: 'black',
+        borderRadius: '50%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: 'white',
+        fontSize: 18,
+      }}
+    >
+      A
+    </div>,
+    { ...size }
+  )
+}
+```
+
+### `robots.ts` (Dynamic)
+
+Generate `robots.txt` content dynamically.
+
+```ts title="app/robots.ts"
+import type { MetadataRoute } from 'next'
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: {
+      userAgent: '*',
+      allow: '/',
+      disallow: '/private/',
+    },
+    sitemap: 'https://www.example.com/sitemap.xml',
+  }
+}
+```
+
+### `sitemap.ts` (Dynamic)
+
+Generate a sitemap dynamically.
+
+```ts title="app/sitemap.ts"
+import type { MetadataRoute } from 'next'
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const posts = await fetch('https://api.example.com/posts').then((r) =>
+    r.json()
+  )
+
+  return [
+    {
+      url: 'https://www.example.com',
+      lastModified: new Date(),
+      changeFrequency: 'yearly',
+      priority: 1,
+    },
+    ...posts.map((post: { slug: string; updatedAt: string }) => ({
+      url: `https://www.example.com/blog/${post.slug}`,
+      lastModified: new Date(post.updatedAt),
+      changeFrequency: 'monthly' as const,
+      priority: 0.8,
+    })),
+  ]
+}
+```

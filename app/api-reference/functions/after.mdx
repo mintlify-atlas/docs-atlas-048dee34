@@ -1,0 +1,140 @@
+---
+title: after
+description: API reference for the after function to schedule work after a response is finished.
+---
+
+`after` schedules a callback to execute after the response (or prerender) has finished. Use it for side effects that should not block the response, such as logging, analytics, or external notifications.
+
+```tsx
+import { after } from 'next/server'
+import { log } from '@/app/utils'
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  after(() => {
+    // Runs after the layout is rendered and sent to the user
+    log()
+  })
+  return <>{children}</>
+}
+```
+
+Can be used in **Server Components** (including `generateMetadata`), **Server Functions**, **Route Handlers**, and **Proxy**.
+
+## Reference
+
+```ts
+after(callback: () => void | Promise<void>): void
+```
+
+<ParamField path="callback" type="() => void | Promise<void>" required>
+  A function to execute after the response is sent. Async callbacks are supported.
+</ParamField>
+
+### Duration
+
+`after` runs for the platform's default or configured max duration. Configure it with the [`maxDuration`](/app/api-reference/config/next-config) route segment config.
+
+## Good to Know
+
+- `after` is **not** a Request-time API. Using it does not opt the route into dynamic rendering.
+- On static pages, the callback runs at build time or when a page is revalidated.
+- `after` executes even if the response failed (error thrown, `notFound()` or `redirect()` called).
+- `after` can be nested — callbacks inside callbacks are supported.
+- Use React `cache` to deduplicate work inside `after` callbacks.
+
+## Using Request APIs in `after`
+
+### In Route Handlers and Server Functions
+
+You can call `cookies()` and `headers()` directly inside the `after` callback:
+
+```ts
+import { after } from 'next/server'
+import { cookies, headers } from 'next/headers'
+import { logUserAction } from '@/app/utils'
+
+export async function POST(request: Request) {
+  // ... perform mutation
+
+  after(async () => {
+    const userAgent = (await headers()).get('user-agent') || 'unknown'
+    const sessionCookie = (await cookies()).get('session-id')?.value || 'anonymous'
+    logUserAction({ sessionCookie, userAgent })
+  })
+
+  return new Response(JSON.stringify({ status: 'success' }), {
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+```
+
+### In Server Components (pages and layouts)
+
+Server Components **cannot** call `cookies()` or `headers()` inside the `after` callback. Read them before the `after` call and pass the values via closure:
+
+```tsx
+import { after } from 'next/server'
+import { cookies, headers } from 'next/headers'
+import { logUserAction } from '@/app/utils'
+
+export default async function Page() {
+  // Read request data outside of `after`
+  const userAgent = (await headers()).get('user-agent') || 'unknown'
+  const sessionCookie = (await cookies()).get('session-id')?.value || 'anonymous'
+
+  after(() => {
+    // Use closure values
+    logUserAction({ sessionCookie, userAgent })
+  })
+
+  return <h1>My Page</h1>
+}
+```
+
+### With Cache Components
+
+When using [Cache Components](/app/getting-started/caching), read request data in a dynamic child component wrapped in `<Suspense>` and pass it into `after`:
+
+```tsx
+import { Suspense } from 'react'
+import { after } from 'next/server'
+import { cookies } from 'next/headers'
+import { logUserAction } from '@/app/utils'
+
+export default function Page() {
+  return (
+    <>
+      <h1>Part of the static shell</h1>
+      <Suspense fallback={<p>Loading...</p>}>
+        <DynamicContent />
+      </Suspense>
+    </>
+  )
+}
+
+async function DynamicContent() {
+  const sessionCookie = (await cookies()).get('session-id')?.value || 'anonymous'
+
+  after(() => {
+    logUserAction({ sessionCookie })
+  })
+
+  return <p>Your session: {sessionCookie}</p>
+}
+```
+
+## Platform Support
+
+| Deployment | Supported |
+|------------|----------|
+| Node.js server | Yes |
+| Docker container | Yes |
+| Static export | No |
+| Adapters | Platform-specific |
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v15.1.0` | `after` became stable. |
+| `v15.0.0-rc` | `unstable_after` introduced. |

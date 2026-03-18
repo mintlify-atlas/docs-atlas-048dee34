@@ -1,0 +1,135 @@
+---
+title: draftMode
+description: API reference for the draftMode function to enable, disable, and check Draft Mode in Server Components.
+---
+
+`draftMode` is an **async** function that allows you to enable and disable [Draft Mode](/app/getting-started/caching), and check whether it is currently active in a [Server Component](/app/getting-started/server-and-client-components).
+
+```tsx
+import { draftMode } from 'next/headers'
+
+export default async function Page() {
+  const { isEnabled } = await draftMode()
+}
+```
+
+## Reference
+
+### Methods and Properties
+
+<ResponseField name="isEnabled" type="boolean">
+  `true` if Draft Mode is currently enabled for the request.
+</ResponseField>
+
+<ResponseField name="enable()" type="void">
+  Enables Draft Mode by setting the `__prerender_bypass` cookie. Call from a Route Handler.
+</ResponseField>
+
+<ResponseField name="disable()" type="void">
+  Disables Draft Mode by deleting the `__prerender_bypass` cookie. Call from a Route Handler.
+</ResponseField>
+
+## Good to Know
+
+- `draftMode` returns a **Promise** — use `async/await` or React's `use()`.
+- In Next.js 14 and earlier, `draftMode` was synchronous. Synchronous access still works in Next.js 15 for backwards compatibility but will be deprecated.
+- A new bypass cookie value is generated each time you run `next build`, so the bypass cookie cannot be guessed.
+- To test Draft Mode locally over HTTP, your browser must allow third-party cookies.
+
+## Examples
+
+### Enabling Draft Mode
+
+```tsx
+// app/draft/route.ts
+import { draftMode } from 'next/headers'
+
+export async function GET(request: Request) {
+  const draft = await draftMode()
+  draft.enable()
+  return new Response('Draft mode is enabled')
+}
+```
+
+### Disabling Draft Mode
+
+```tsx
+// app/draft/disable/route.ts
+import { draftMode } from 'next/headers'
+
+export async function GET(request: Request) {
+  const draft = await draftMode()
+  draft.disable()
+  return new Response('Draft mode is disabled')
+}
+```
+
+<Note>
+  When linking to the disable route, pass `prefetch={false}` to the `<Link>` component to prevent accidentally clearing the cookie on prefetch.
+</Note>
+
+### Checking if Draft Mode is enabled
+
+```tsx
+// app/page.tsx
+import { draftMode } from 'next/headers'
+
+export default async function Page() {
+  const { isEnabled } = await draftMode()
+  return (
+    <main>
+      <h1>My Blog Post</h1>
+      <p>Draft Mode is currently {isEnabled ? 'Enabled' : 'Disabled'}</p>
+    </main>
+  )
+}
+```
+
+### Full Draft Mode flow
+
+```tsx
+// 1. Create a route to enable Draft Mode with a secret token
+// app/api/draft/route.ts
+import { draftMode } from 'next/headers'
+import { redirect } from 'next/navigation'
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url)
+  const secret = searchParams.get('secret')
+  const slug = searchParams.get('slug')
+
+  if (secret !== process.env.DRAFT_SECRET || !slug) {
+    return new Response('Invalid token', { status: 401 })
+  }
+
+  const draft = await draftMode()
+  draft.enable()
+  redirect(`/posts/${slug}`)
+}
+```
+
+```tsx
+// 2. Fetch draft content in the page when Draft Mode is active
+// app/posts/[slug]/page.tsx
+import { draftMode } from 'next/headers'
+
+export default async function Post({ params }) {
+  const { slug } = await params
+  const { isEnabled } = await draftMode()
+
+  const post = await fetch(
+    isEnabled
+      ? `https://cms.example.com/api/draft-posts/${slug}`
+      : `https://cms.example.com/api/posts/${slug}`
+  ).then((r) => r.json())
+
+  return <article>{post.content}</article>
+}
+```
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v15.0.0-RC` | `draftMode` became async. Codemod available. |
+| `v13.4.0` | `draftMode` introduced. |

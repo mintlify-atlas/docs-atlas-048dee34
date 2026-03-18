@@ -1,0 +1,207 @@
+---
+title: Deploying
+description: Deploy your Next.js Pages Router application to Vercel, self-host on Node.js, use Docker, or export as static HTML.
+---
+
+Next.js can be deployed to any hosting platform that supports Node.js, or exported as static HTML.
+
+## Vercel (Recommended)
+
+Vercel is the platform built by the creators of Next.js and offers the best integration.
+
+<Steps>
+  <Step title="Push your code to GitHub">
+    Make sure your Next.js app is in a GitHub (or GitLab/Bitbucket) repository.
+  </Step>
+  <Step title="Import project on Vercel">
+    Go to [vercel.com](https://vercel.com), click **Add New Project**, and import your repository.
+  </Step>
+  <Step title="Configure and deploy">
+    Vercel auto-detects Next.js and configures the build settings. Click **Deploy**.
+  </Step>
+</Steps>
+
+Vercel automatically handles:
+- Serverless functions for `getServerSideProps` and API Routes
+- Edge caching for `getStaticProps` pages
+- ISR with on-demand revalidation
+- Preview deployments for every pull request
+
+## Self-Hosting with Node.js
+
+Run Next.js as a Node.js server:
+
+<Steps>
+  <Step title="Build the application">
+    ```bash
+    npm run build
+    ```
+  </Step>
+  <Step title="Start the production server">
+    ```bash
+    npm run start
+    ```
+
+    By default, `next start` runs on port 3000. Set a custom port:
+
+    ```bash
+    PORT=8080 next start
+    ```
+  </Step>
+</Steps>
+
+### Standalone Output
+
+For production deployments, generate a standalone output that includes only the necessary files:
+
+```js filename="next.config.js"
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  output: 'standalone',
+}
+
+module.exports = nextConfig
+```
+
+The `.next/standalone` folder can be deployed without `node_modules`:
+
+```bash
+node .next/standalone/server.js
+```
+
+## Docker
+
+Containerize your Next.js app:
+
+```dockerfile filename="Dockerfile"
+FROM node:18-alpine AS base
+
+# Install dependencies
+FROM base AS deps
+RUN apk add --no-cache libc6-compat
+WORKDIR /app
+COPY package.json package-lock.json* ./
+RUN npm ci
+
+# Build the application
+FROM base AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN npm run build
+
+# Production image
+FROM base AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+
+RUN addgroup --system --gid 1001 nodejs
+RUN adduser --system --uid 1001 nextjs
+
+COPY --from=builder /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+
+USER nextjs
+EXPOSE 3000
+ENV PORT=3000
+
+CMD ["node", "server.js"]
+```
+
+```yaml filename="docker-compose.yml"
+version: '3'
+services:
+  web:
+    build: .
+    ports:
+      - '3000:3000'
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
+```
+
+Build and run:
+
+```bash
+docker build -t my-next-app .
+docker run -p 3000:3000 my-next-app
+```
+
+## Static Export
+
+Export your app as static HTML that can be served by any CDN or static host (Netlify, GitHub Pages, S3, etc.).
+
+<Warning>
+  Static export does not support `getServerSideProps`, API Routes, Image Optimization with remote images, or ISR. Use `getStaticProps` + `getStaticPaths` for data fetching.
+</Warning>
+
+```js filename="next.config.js"
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  output: 'export',
+  // Optional: add trailing slashes for static host compatibility
+  trailingSlash: true,
+  // Optional: custom output directory (default: out/)
+  distDir: 'dist',
+}
+
+module.exports = nextConfig
+```
+
+Build and export:
+
+```bash
+npm run build
+# Output is in the ./out directory
+```
+
+Deploy the `out/` directory to any static hosting service.
+
+### `exportPathMap` (Legacy)
+
+For manual path configuration in static exports:
+
+```js filename="next.config.js"
+module.exports = {
+  exportPathMap: async function (defaultPathMap) {
+    return {
+      '/': { page: '/' },
+      '/about': { page: '/about' },
+      '/blog/hello': { page: '/blog/[slug]', query: { slug: 'hello' } },
+    }
+  },
+}
+```
+
+## Environment Variables at Build Time
+
+Set environment variables for your deployment:
+
+```bash
+# .env.production
+NEXT_PUBLIC_API_URL=https://api.example.com
+DATABASE_URL=postgresql://...
+```
+
+On Vercel, set environment variables in the project dashboard. For other platforms, use their environment variable configuration.
+
+## Health Checks
+
+Create a health check endpoint for load balancers:
+
+```ts filename="pages/api/health.ts"
+import type { NextApiRequest, NextApiResponse } from 'next'
+
+export default function handler(req: NextApiRequest, res: NextApiResponse) {
+  res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() })
+}
+```
+
+## Production Checklist
+
+- Set `reactStrictMode: true` in `next.config.js`
+- Configure Content Security Policy headers
+- Enable HTTPS
+- Set up error monitoring (Sentry, etc.)
+- Configure logging for API routes
+- Test with `next build && next start` before deploying

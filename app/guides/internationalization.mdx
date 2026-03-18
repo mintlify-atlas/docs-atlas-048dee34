@@ -1,0 +1,176 @@
+---
+title: "Internationalization"
+description: "Learn how to internationalize your Next.js App Router application with routing and content translation."
+---
+
+Next.js allows you to configure routing and content rendering for multiple languages. This guide covers locale-based routing and translation strategies.
+
+## Overview
+
+Internationalization (i18n) in the App Router involves:
+
+1. **Locale routing** — URL structure like `/en/about` or `/fr/about`
+2. **Content translation** — Displaying the right language for each locale
+3. **Locale detection** — Automatically routing users based on their preferences
+
+## Setting up locale routing
+
+Use middleware to detect and redirect to the correct locale:
+
+```ts middleware.ts
+import { NextRequest, NextResponse } from 'next/server'
+import { match } from '@formatjs/intl-localematcher'
+import Negotiator from 'negotiator'
+
+const locales = ['en', 'fr', 'de']
+const defaultLocale = 'en'
+
+function getLocale(request: NextRequest): string {
+  const headers: Record<string, string> = {}
+  request.headers.forEach((value, key) => (headers[key] = value))
+  const languages = new Negotiator({ headers }).languages()
+  return match(languages, locales, defaultLocale)
+}
+
+export function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl
+
+  // Check if there is any supported locale in the pathname
+  const pathnameHasLocale = locales.some(
+    (locale) => pathname.startsWith(`/${locale}/`) || pathname === `/${locale}`
+  )
+
+  if (pathnameHasLocale) return
+
+  // Redirect if there is no locale
+  const locale = getLocale(request)
+  request.nextUrl.pathname = `/${locale}${pathname}`
+  return NextResponse.redirect(request.nextUrl)
+}
+
+export const config = {
+  matcher: ['/((?!_next|api|favicon.ico).*)'],
+}
+```
+
+## Locale-based folder structure
+
+Organize your app with locale-based routing:
+
+```
+app/
+├── [lang]/
+│   ├── layout.tsx      # Root layout for each locale
+│   ├── page.tsx        # Home page
+│   ├── about/
+│   │   └── page.tsx
+│   └── blog/
+│       └── page.tsx
+└── api/
+    └── route.ts
+```
+
+```tsx app/[lang]/layout.tsx
+import { getDictionary } from './dictionaries'
+
+export default async function RootLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode
+  params: Promise<{ lang: string }>
+}) {
+  const { lang } = await params
+  return (
+    <html lang={lang}>
+      <body>{children}</body>
+    </html>
+  )
+}
+```
+
+## Translation dictionaries
+
+Create JSON dictionaries for each locale:
+
+```json dictionaries/en.json
+{
+  "nav": {
+    "home": "Home",
+    "about": "About",
+    "blog": "Blog"
+  },
+  "home": {
+    "title": "Welcome to our site",
+    "description": "We build great things."
+  }
+}
+```
+
+```json dictionaries/fr.json
+{
+  "nav": {
+    "home": "Accueil",
+    "about": "À propos",
+    "blog": "Blog"
+  },
+  "home": {
+    "title": "Bienvenue sur notre site",
+    "description": "Nous construisons de belles choses."
+  }
+}
+```
+
+```ts app/[lang]/dictionaries.ts
+import 'server-only'
+
+const dictionaries = {
+  en: () => import('./dictionaries/en.json').then((mod) => mod.default),
+  fr: () => import('./dictionaries/fr.json').then((mod) => mod.default),
+  de: () => import('./dictionaries/de.json').then((mod) => mod.default),
+}
+
+export const getDictionary = async (locale: string) =>
+  dictionaries[locale as keyof typeof dictionaries]?.()
+```
+
+## Using translations in pages
+
+```tsx app/[lang]/page.tsx
+import { getDictionary } from './dictionaries'
+
+export default async function Page({
+  params,
+}: {
+  params: Promise<{ lang: string }>
+}) {
+  const { lang } = await params
+  const dict = await getDictionary(lang)
+
+  return (
+    <main>
+      <h1>{dict.home.title}</h1>
+      <p>{dict.home.description}</p>
+    </main>
+  )
+}
+```
+
+## Static generation with locale params
+
+Generate static pages for all locales:
+
+```tsx app/[lang]/blog/[slug]/page.tsx
+export async function generateStaticParams() {
+  const locales = ['en', 'fr', 'de']
+  const slugs = ['getting-started', 'advanced-features']
+
+  return locales.flatMap((lang) =>
+    slugs.map((slug) => ({ lang, slug }))
+  )
+}
+```
+
+<Tip>
+For complex i18n needs, consider libraries like [next-intl](https://next-intl-docs.vercel.app/) or [next-i18next](https://github.com/i18next/next-i18next) which provide additional features like pluralization, date formatting, and RTL support.
+</Tip>

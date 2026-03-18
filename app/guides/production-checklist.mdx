@@ -1,0 +1,119 @@
+---
+title: "Production Checklist"
+description: "A comprehensive checklist to ensure your Next.js application is ready for production."
+---
+
+Before deploying your Next.js application to production, review this checklist.
+
+## Performance
+
+<AccordionGroup>
+  <Accordion title="Enable caching for data fetches">
+    Add `next.revalidate` or `cache: 'force-cache'` to fetch calls that don't need to be dynamic:
+
+    ```ts
+    const data = await fetch('https://api.example.com/data', {
+      next: { revalidate: 3600 }, // Cache for 1 hour
+    })
+    ```
+  </Accordion>
+  <Accordion title="Use streaming for slow data">
+    Wrap slow components in `<Suspense>` to stream them progressively instead of blocking the entire page.
+  </Accordion>
+  <Accordion title="Optimize images">
+    Use `next/image` with appropriate `sizes`, set `priority` on above-the-fold images, and configure `remotePatterns` for all external image domains.
+  </Accordion>
+  <Accordion title="Optimize fonts">
+    Use `next/font` to self-host fonts — eliminates external network requests and prevents layout shift.
+  </Accordion>
+  <Accordion title="Lazy load heavy components">
+    Use `dynamic()` with `loading` fallback for components that aren't needed immediately.
+  </Accordion>
+</AccordionGroup>
+
+## Security
+
+<AccordionGroup>
+  <Accordion title="Validate and sanitize all inputs">
+    Never trust user input. Validate with Zod or similar in Server Actions and Route Handlers.
+  </Accordion>
+  <Accordion title="Protect server-only code">
+    Use the `server-only` package or `'use server'` directive to ensure sensitive code never runs in the browser.
+  </Accordion>
+  <Accordion title="Check environment variables">
+    Ensure all required environment variables are set in production. Use `NEXT_PUBLIC_` only for values that should be public.
+  </Accordion>
+  <Accordion title="Set security headers">
+    Configure Content Security Policy, HSTS, and other security headers in `next.config.js`:
+
+    ```js next.config.js
+    module.exports = {
+      async headers() {
+        return [
+          {
+            source: '/(.*)',
+            headers: [
+              { key: 'X-Frame-Options', value: 'DENY' },
+              { key: 'X-Content-Type-Options', value: 'nosniff' },
+              { key: 'Referrer-Policy', value: 'origin-when-cross-origin' },
+            ],
+          },
+        ]
+      },
+    }
+    ```
+  </Accordion>
+  <Accordion title="Authorization in Server Actions">
+    Always verify the user is authorized before performing mutations in Server Actions.
+  </Accordion>
+</AccordionGroup>
+
+## Build and deploy
+
+<AccordionGroup>
+  <Accordion title="Check for TypeScript errors">
+    ```bash
+    npx tsc --noEmit
+    ```
+  </Accordion>
+  <Accordion title="Run ESLint">
+    ```bash
+    npx next lint
+    ```
+  </Accordion>
+  <Accordion title="Analyze bundle size">
+    Use `@next/bundle-analyzer` to identify large dependencies before deploying.
+  </Accordion>
+  <Accordion title="Test in production mode locally">
+    ```bash
+    npm run build && npm run start
+    ```
+  </Accordion>
+  <Accordion title="Set up error monitoring">
+    Configure Sentry, DataDog, or another error monitoring service to catch production errors.
+  </Accordion>
+</AccordionGroup>
+
+## Monitoring
+
+| Tool | Purpose |
+|------|---------|
+| Vercel Analytics | User-facing performance |
+| Core Web Vitals | LCP, CLS, INP metrics |
+| OpenTelemetry | Distributed tracing |
+| Error boundaries | Graceful error recovery |
+
+## SEO
+
+- Set meaningful `title` and `description` metadata for every page
+- Add `opengraph-image.png` and `twitter-image.png` to key routes
+- Create a `sitemap.xml` with `generateSitemaps()` or a static file
+- Add a `robots.txt` file
+- Ensure all images have descriptive `alt` text
+
+## Accessibility
+
+- Test with keyboard navigation
+- Run an automated accessibility audit (Axe, Lighthouse)
+- Ensure color contrast meets WCAG 2.1 AA
+- Verify screen reader compatibility for interactive elements

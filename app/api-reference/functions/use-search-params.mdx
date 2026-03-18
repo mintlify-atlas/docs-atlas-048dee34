@@ -1,0 +1,160 @@
+---
+title: useSearchParams
+description: API reference for the useSearchParams hook to read the URL query string in Client Components.
+---
+
+`useSearchParams` is a **Client Component** hook that returns a read-only `URLSearchParams` interface for the current URL's query string.
+
+```tsx
+'use client'
+
+import { useSearchParams } from 'next/navigation'
+
+export default function SearchBar() {
+  const searchParams = useSearchParams()
+  const search = searchParams.get('search')
+  // URL: /dashboard?search=my-project
+  // search -> 'my-project'
+  return <>Search: {search}</>
+}
+```
+
+## Parameters
+
+`useSearchParams` takes no parameters.
+
+## Returns
+
+A **read-only** [`URLSearchParams`](https://developer.mozilla.org/docs/Web/API/URLSearchParams) object.
+
+### Key Methods
+
+<ResponseField name="searchParams.get(name)" type="string | null">
+  Returns the first value of the parameter, or `null` if not present.
+
+  | URL | `searchParams.get('a')` |
+  |-----|-------------------------|
+  | `/dashboard?a=1` | `'1'` |
+  | `/dashboard?a=` | `''` |
+  | `/dashboard?b=3` | `null` |
+  | `/dashboard?a=1&a=2` | `'1'` (use `getAll()` for all values) |
+</ResponseField>
+
+<ResponseField name="searchParams.has(name)" type="boolean">
+  Returns `true` if the parameter exists.
+
+  | URL | `searchParams.has('a')` |
+  |-----|-------------------------|
+  | `/dashboard?a=1` | `true` |
+  | `/dashboard?b=3` | `false` |
+</ResponseField>
+
+<ResponseField name="searchParams.getAll(name)" type="string[]">
+  Returns all values for a parameter name.
+</ResponseField>
+
+<ResponseField name="searchParams.keys()" type="IterableIterator<string>">
+  Iterates over all parameter names.
+</ResponseField>
+
+<ResponseField name="searchParams.values()" type="IterableIterator<string>">
+  Iterates over all parameter values.
+</ResponseField>
+
+<ResponseField name="searchParams.entries()" type="IterableIterator<[string, string]>">
+  Iterates over all `[name, value]` pairs.
+</ResponseField>
+
+<ResponseField name="searchParams.forEach(callback)" type="void">
+  Executes callback for each parameter.
+</ResponseField>
+
+<ResponseField name="searchParams.toString()" type="string">
+  Serializes the params to a query string (without leading `?`).
+</ResponseField>
+
+## Behavior
+
+### Prerendering (Static Routes)
+
+If the route is prerendered, calling `useSearchParams` causes the Client Component tree up to the nearest `<Suspense>` boundary to be client-side rendered. Wrap the component in `<Suspense>` to allow the rest of the page to be prerendered:
+
+```tsx
+// app/dashboard/page.tsx
+import { Suspense } from 'react'
+import SearchBar from './search-bar'
+
+function SearchBarFallback() {
+  return <>placeholder</>
+}
+
+export default function Page() {
+  return (
+    <>
+      <nav>
+        <Suspense fallback={<SearchBarFallback />}>
+          <SearchBar />
+        </Suspense>
+      </nav>
+      <h1>Dashboard</h1>
+    </>
+  )
+}
+```
+
+<Warning>
+  During production builds, a static page that calls `useSearchParams` without a `Suspense` boundary will cause a build error.
+</Warning>
+
+### Dynamic Routes
+
+If the route is dynamically rendered (e.g., via [`connection()`](/app/api-reference/functions/headers)), `useSearchParams` is available on the server during the initial render.
+
+### Server Components
+
+In Server Component pages, use the [`searchParams` prop](/app/api-reference/file-conventions/page#searchparams-optional) directly. Layouts do not receive `searchParams` to prevent stale values during navigation.
+
+## Good to Know
+
+- `useSearchParams` is not supported in Server Components.
+- `useSearchParams` returns `ReadonlyURLSearchParams | null` in apps with a `/pages` directory for migration compatibility.
+
+## Example: Updating search params
+
+```tsx
+'use client'
+
+import { useRouter, usePathname, useSearchParams } from 'next/navigation'
+import { useCallback } from 'react'
+import Link from 'next/link'
+
+export default function SortControls() {
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+
+  const createQueryString = useCallback(
+    (name: string, value: string) => {
+      const params = new URLSearchParams(searchParams.toString())
+      params.set(name, value)
+      return params.toString()
+    },
+    [searchParams]
+  )
+
+  return (
+    <>
+      <button onClick={() => router.push(pathname + '?' + createQueryString('sort', 'asc'))}>
+        Sort ASC
+      </button>
+      <Link href={pathname + '?' + createQueryString('sort', 'desc')}>Sort DESC</Link>
+    </>
+  )
+}
+```
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v13.0.0` | `useSearchParams` introduced. |

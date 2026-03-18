@@ -1,0 +1,194 @@
+---
+title: not-found.js
+description: API reference for the not-found.js file convention in the Next.js App Router.
+---
+
+Next.js provides two conventions for handling not-found cases:
+
+- **`not-found.js`** — Rendered when the [`notFound()`](/app/api-reference/functions/not-found) function is called within a route segment.
+- **`global-not-found.js`** _(experimental)_ — A global 404 page for URLs that don't match any route. Handled at the routing level, bypassing layout rendering.
+
+## `not-found.js`
+
+The `not-found` file renders UI when [`notFound()`](/app/api-reference/functions/not-found) is thrown within a route segment. Next.js returns a `200` HTTP status code for streamed responses and `404` for non-streamed responses.
+
+<CodeGroup>
+```tsx title="app/not-found.tsx"
+import Link from 'next/link'
+
+export default function NotFound() {
+  return (
+    <div>
+      <h2>Not Found</h2>
+      <p>Could not find the requested resource.</p>
+      <Link href="/">Return Home</Link>
+    </div>
+  )
+}
+```
+
+```jsx title="app/not-found.js"
+import Link from 'next/link'
+
+export default function NotFound() {
+  return (
+    <div>
+      <h2>Not Found</h2>
+      <p>Could not find the requested resource.</p>
+      <Link href="/">Return Home</Link>
+    </div>
+  )
+}
+```
+</CodeGroup>
+
+<Note>
+  The root `app/not-found.js` file also handles any unmatched URLs for your entire application — visitors navigating to a URL not handled by any route will see the exported UI.
+</Note>
+
+## `global-not-found.js` (experimental)
+
+The `global-not-found.js` file defines a 404 page for your entire application. Unlike `not-found.js`, this is used when a requested URL doesn't match any route at all — Next.js **skips normal rendering** and returns this page directly.
+
+Because it bypasses your app's rendering pipeline, you must import any global styles, fonts, or other dependencies directly in this file.
+
+Enable it with the `globalNotFound` flag in `next.config.ts`:
+
+```ts title="next.config.ts"
+import type { NextConfig } from 'next'
+
+const nextConfig: NextConfig = {
+  experimental: {
+    globalNotFound: true,
+  },
+}
+
+export default nextConfig
+```
+
+Then create `app/global-not-found.js`:
+
+<CodeGroup>
+```tsx title="app/global-not-found.tsx"
+import './globals.css'
+import { Inter } from 'next/font/google'
+import type { Metadata } from 'next'
+
+const inter = Inter({ subsets: ['latin'] })
+
+export const metadata: Metadata = {
+  title: '404 - Page Not Found',
+  description: 'The page you are looking for does not exist.',
+}
+
+export default function GlobalNotFound() {
+  return (
+    <html lang="en" className={inter.className}>
+      <body>
+        <h1>404 - Page Not Found</h1>
+        <p>This page does not exist.</p>
+      </body>
+    </html>
+  )
+}
+```
+
+```jsx title="app/global-not-found.js"
+import './globals.css'
+import { Inter } from 'next/font/google'
+
+const inter = Inter({ subsets: ['latin'] })
+
+export const metadata = {
+  title: '404 - Page Not Found',
+  description: 'The page you are looking for does not exist.',
+}
+
+export default function GlobalNotFound() {
+  return (
+    <html lang="en" className={inter.className}>
+      <body>
+        <h1>404 - Page Not Found</h1>
+        <p>This page does not exist.</p>
+      </body>
+    </html>
+  )
+}
+```
+</CodeGroup>
+
+<Note>
+  Unlike `not-found.js`, `global-not-found.js` must return a **full HTML document** including `<html>` and `<body>` tags.
+</Note>
+
+`global-not-found.js` is useful when:
+
+- Your app has **multiple root layouts** (e.g., `app/(admin)/layout.tsx` and `app/(shop)/layout.tsx`) with no single shared layout for a 404 page.
+- Your root layout uses a **top-level dynamic segment** (e.g., `app/[country]/layout.tsx`), making a consistent 404 page difficult to compose.
+
+## Reference
+
+### Props
+
+`not-found.js` and `global-not-found.js` components do not accept any props.
+
+## Examples
+
+### Data Fetching
+
+`not-found` is a Server Component by default. Mark it `async` to fetch and display data:
+
+```tsx title="app/not-found.tsx"
+import Link from 'next/link'
+import { headers } from 'next/headers'
+
+export default async function NotFound() {
+  const headersList = await headers()
+  const domain = headersList.get('host')
+  const data = await getSiteData(domain)
+
+  return (
+    <div>
+      <h2>Not Found: {data.name}</h2>
+      <p>Could not find the requested resource.</p>
+      <Link href="/blog">View all posts</Link>
+    </div>
+  )
+}
+```
+
+### Custom Metadata for `global-not-found.js`
+
+Export a `metadata` object or `generateMetadata` function to customize the `<title>` and other head tags:
+
+```tsx title="app/global-not-found.tsx"
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = {
+  title: 'Not Found',
+  description: 'The page you are looking for does not exist.',
+}
+
+export default function GlobalNotFound() {
+  return (
+    <html lang="en">
+      <body>
+        <h1>Not Found</h1>
+        <p>The page you are looking for does not exist.</p>
+      </body>
+    </html>
+  )
+}
+```
+
+<Note>
+  Next.js automatically injects `<meta name="robots" content="noindex" />` for pages that return a 404 status code, including `global-not-found.js` pages.
+</Note>
+
+## Version History
+
+| Version | Changes |
+| --- | --- |
+| `v15.4.0` | `global-not-found.js` introduced (experimental). |
+| `v13.3.0` | Root `app/not-found` handles global unmatched URLs. |
+| `v13.0.0` | `not-found` introduced. |

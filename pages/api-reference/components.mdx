@@ -1,0 +1,270 @@
+---
+title: Components
+description: API reference for the built-in Next.js components — Link, Image, Script, and Head.
+---
+
+Next.js provides a set of built-in components that extend standard HTML elements with performance optimizations and framework integration.
+
+## `<Link>`
+
+The `<Link>` component enables client-side navigation between pages and automatically prefetches linked pages.
+
+```tsx
+import Link from 'next/link'
+
+export default function Nav() {
+  return (
+    <nav>
+      <Link href="/">Home</Link>
+      <Link href="/about">About</Link>
+      <Link href="/blog/hello">Blog Post</Link>
+    </nav>
+  )
+}
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `href` | `string \| UrlObject` | — | **Required.** Path or URL to navigate to |
+| `as` | `string \| UrlObject` | — | Optional path shown in the browser URL bar |
+| `replace` | `boolean` | `false` | Replace history entry instead of pushing |
+| `scroll` | `boolean` | `true` | Scroll to top after navigation |
+| `prefetch` | `boolean \| null` | `null` | Prefetch page in background (`null` = auto) |
+| `locale` | `string \| false` | — | Active locale for i18n |
+| `legacyBehavior` | `boolean` | `false` | Use legacy `<a>` child syntax |
+| `passHref` | `boolean` | `false` | Force `href` on child component |
+| `shallow` | `boolean` | `false` | Update URL without re-running data fetching |
+
+### Passing a URL Object
+
+```tsx
+<Link
+  href={{
+    pathname: '/blog/[slug]',
+    query: { slug: 'hello-world' },
+  }}
+>
+  Blog Post
+</Link>
+```
+
+### Dynamic Routes
+
+```tsx
+const posts = [{ id: 1, slug: 'hello' }, { id: 2, slug: 'world' }]
+
+export default function PostList() {
+  return (
+    <ul>
+      {posts.map((post) => (
+        <li key={post.id}>
+          <Link href={`/blog/${post.slug}`}>{post.slug}</Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+```
+
+### Active Link Styling
+
+```tsx
+import Link from 'next/link'
+import { useRouter } from 'next/router'
+
+export default function NavLink({ href, children }) {
+  const router = useRouter()
+  const isActive = router.asPath === href
+
+  return (
+    <Link href={href} style={{ color: isActive ? 'red' : 'black' }}>
+      {children}
+    </Link>
+  )
+}
+```
+
+---
+
+## `<Image>`
+
+The `<Image>` component extends the HTML `<img>` element with automatic optimization.
+
+```tsx
+import Image from 'next/image'
+
+export default function Hero() {
+  return (
+    <Image
+      src="/hero.jpg"
+      alt="Hero image"
+      width={1200}
+      height={600}
+      priority
+    />
+  )
+}
+```
+
+### Props
+
+| Prop | Type | Description |
+|---|---|---|
+| `src` | `string` | **Required.** Image source path or URL |
+| `alt` | `string` | **Required.** Alternative text |
+| `width` | `number` | Width in pixels (required unless `fill`) |
+| `height` | `number` | Height in pixels (required unless `fill`) |
+| `fill` | `boolean` | Stretch to fill parent container |
+| `sizes` | `string` | Media condition sizes hint for responsive images |
+| `quality` | `number` | Image quality 1–100 (default: 75) |
+| `priority` | `boolean` | Preload the image (disables lazy loading) |
+| `placeholder` | `'blur'\|'empty'` | Loading placeholder |
+| `blurDataURL` | `string` | Base64 data URL for blur placeholder |
+| `loading` | `'lazy'\|'eager'` | Loading behavior (default: 'lazy') |
+| `unoptimized` | `boolean` | Serve image as-is without optimization |
+| `onLoad` | `function` | Callback when image loads |
+| `onError` | `function` | Callback when image fails to load |
+| `style` | `object` | Inline CSS styles |
+
+### Fill Mode
+
+```tsx
+<div style={{ position: 'relative', height: '400px' }}>
+  <Image
+    src="/photo.jpg"
+    alt="Photo"
+    fill
+    style={{ objectFit: 'cover' }}
+    sizes="(max-width: 768px) 100vw, 50vw"
+  />
+</div>
+```
+
+### Remote Images Config
+
+```js filename="next.config.js"
+module.exports = {
+  images: {
+    remotePatterns: [
+      { protocol: 'https', hostname: 'example.com' },
+    ],
+  },
+}
+```
+
+---
+
+## `<Script>`
+
+The `<Script>` component gives you control over loading third-party scripts.
+
+```tsx
+import Script from 'next/script'
+
+export default function Page() {
+  return (
+    <>
+      <Script
+        src="https://analytics.example.com/script.js"
+        strategy="afterInteractive"
+      />
+    </>
+  )
+}
+```
+
+### Props
+
+| Prop | Type | Description |
+|---|---|---|
+| `src` | `string` | URL of the external script |
+| `strategy` | `string` | Loading strategy (see below) |
+| `id` | `string` | Required for inline scripts |
+| `onLoad` | `function` | Callback after script loads |
+| `onReady` | `function` | Callback after script loads and on remounts |
+| `onError` | `function` | Callback if script fails to load |
+
+### Loading Strategies
+
+| Strategy | Description |
+|---|---|
+| `beforeInteractive` | Load before page is interactive (use in `_document.tsx`) |
+| `afterInteractive` | Load after page becomes interactive (default) |
+| `lazyOnload` | Load during browser idle time |
+| `worker` | Load in a Web Worker (experimental) |
+
+### Inline Scripts
+
+```tsx
+<Script id="my-script" strategy="afterInteractive">
+  {`
+    console.log('inline script')
+    window.myVar = 'hello'
+  `}
+</Script>
+```
+
+---
+
+## `<Head>`
+
+The `<Head>` component appends elements to the `<head>` of the page.
+
+```tsx
+import Head from 'next/head'
+
+export default function Page() {
+  return (
+    <>
+      <Head>
+        <title>My Page Title</title>
+        <meta name="description" content="My page description" />
+        <meta property="og:title" content="My Page" />
+        <link rel="canonical" href="https://example.com/page" />
+      </Head>
+      <main>Page content</main>
+    </>
+  )
+}
+```
+
+### Avoiding Duplicate Tags
+
+Use the `key` prop to prevent duplicate tags:
+
+```tsx
+<Head>
+  <meta property="og:title" content="My Page" key="og-title" />
+</Head>
+```
+
+If multiple components add a `<meta>` with the same `key`, only the last one is rendered.
+
+### Rules
+
+- `<title>` and `<base>` are automatically deduplicated (no `key` needed)
+- Elements must be **direct children** of `<Head>` (or wrapped in one level of `<React.Fragment>`)
+- Cannot set attributes on `<html>` or `<body>` — use `_document.tsx` for that
+- Contents are cleared on component unmount — define all head tags per page
+
+### Usage in Custom App
+
+For site-wide defaults, add `<Head>` to `_app.tsx`:
+
+```tsx filename="pages/_app.tsx"
+import Head from 'next/head'
+import type { AppProps } from 'next/app'
+
+export default function MyApp({ Component, pageProps }: AppProps) {
+  return (
+    <>
+      <Head>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+      </Head>
+      <Component {...pageProps} />
+    </>
+  )
+}
+```

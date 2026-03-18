@@ -1,97 +1,92 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Next.js Documentation"
+description: "The React Framework for the Web — build full-stack applications with server rendering, static generation, and the latest React features."
 ---
 
-## Setting up
+# Welcome to Next.js
 
-Get your documentation site up and running in minutes.
+Next.js enables you to create full-stack web applications by extending the latest React features, and integrating powerful Rust-based JavaScript tooling for the fastest builds.
 
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="App Router" icon="route" href="/app/introduction">
+    The modern way to build Next.js apps using React Server Components, streaming, and nested layouts.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Pages Router" icon="file" href="/pages/introduction">
+    The original Next.js routing system with file-based routing and `getServerSideProps`.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Installation" icon="download" href="/app/getting-started/installation">
+    Get started with `create-next-app` and have a working Next.js project in seconds.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="API Reference" icon="code" href="/app/api-reference/overview">
+    Explore the full API — components, functions, file conventions, and configuration.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Key features
 
-Everything you need to create world-class documentation.
+<CardGroup cols={3}>
+  <Card title="React Server Components" icon="server">
+    Render components on the server to reduce client JavaScript and improve performance.
+  </Card>
+  <Card title="Turbopack" icon="bolt">
+    Rust-based bundler delivering ultra-fast local development with incremental compilation.
+  </Card>
+  <Card title="Static Generation" icon="database">
+    Pre-render pages at build time with ISR for always-fresh static content.
+  </Card>
+  <Card title="Image Optimization" icon="image">
+    Automatic WebP/AVIF conversion, resizing, and lazy loading with the `<Image>` component.
+  </Card>
+  <Card title="Font Optimization" icon="font">
+    Self-host any Google Font or local font with zero layout shift via `next/font`.
+  </Card>
+  <Card title="TypeScript First" icon="file-code">
+    First-class TypeScript support with automatic type generation for routes and params.
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Choose your routing model
 
-## Need inspiration?
+Next.js supports two routing paradigms — pick the one that fits your project:
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Tabs>
+  <Tab title="App Router (recommended)">
+    The App Router uses React Server Components by default and supports the latest React features including streaming, Suspense, and Server Actions.
+
+    ```bash
+    npx create-next-app@latest my-app
+    ```
+
+    Best for new projects and teams wanting the full power of modern React.
+
+    [Get started with App Router →](/app/getting-started/installation)
+  </Tab>
+  <Tab title="Pages Router">
+    The Pages Router is the original Next.js routing system, stable and battle-tested across thousands of production applications.
+
+    ```bash
+    npx create-next-app@latest my-app --no-app
+    ```
+
+    Best for existing projects or teams familiar with traditional SSR patterns.
+
+    [Get started with Pages Router →](/pages/introduction)
+  </Tab>
+</Tabs>
+
+## Learn Next.js
+
+<CardGroup cols={2}>
+  <Card title="Layouts and pages" icon="layout" href="/app/getting-started/layouts-and-pages">
+    Learn how to build nested layouts and pages using file-based routing.
+  </Card>
+  <Card title="Server and Client Components" icon="split" href="/app/getting-started/server-and-client-components">
+    Understand when to use Server vs Client Components and how they compose.
+  </Card>
+  <Card title="Data fetching" icon="database" href="/app/getting-started/fetching-data">
+    Fetch data on the server, in components, or via route handlers.
+  </Card>
+  <Card title="Server Actions" icon="zap" href="/app/getting-started/mutating-data">
+    Mutate data with Server Actions — no API routes required.
+  </Card>
+</CardGroup>

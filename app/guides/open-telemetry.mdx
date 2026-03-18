@@ -1,0 +1,115 @@
+---
+title: "OpenTelemetry"
+description: "Instrument your Next.js application with OpenTelemetry for distributed tracing and observability."
+---
+
+Next.js has built-in support for OpenTelemetry instrumentation. You can observe and debug your Next.js behavior by adding OpenTelemetry to your app.
+
+## Getting started
+
+<Steps>
+  <Step title="Install packages">
+    ```bash
+    npm install @vercel/otel @opentelemetry/sdk-logs @opentelemetry/api-logs @opentelemetry/instrumentation
+    ```
+  </Step>
+  <Step title="Create instrumentation file">
+    Create an `instrumentation.ts` file at the root of your project (or in `src/`):
+
+    ```ts instrumentation.ts
+    import { registerOTel } from '@vercel/otel'
+
+    export function register() {
+      registerOTel({ serviceName: 'next-app' })
+    }
+    ```
+  </Step>
+  <Step title="Enable in next.config.js">
+    ```js next.config.js
+    module.exports = {
+      experimental: {
+        instrumentationHook: true,
+      },
+    }
+    ```
+  </Step>
+</Steps>
+
+## Custom spans
+
+Add custom spans to trace specific operations:
+
+```ts app/actions/process-order.ts
+import { trace } from '@opentelemetry/api'
+
+const tracer = trace.getTracer('my-app')
+
+export async function processOrder(orderId: string) {
+  return tracer.startActiveSpan('process-order', async (span) => {
+    try {
+      span.setAttribute('order.id', orderId)
+
+      const order = await fetchOrder(orderId)
+      span.setAttribute('order.amount', order.total)
+
+      await chargeCard(order)
+      await fulfillOrder(order)
+
+      span.setStatus({ code: SpanStatusCode.OK })
+      return order
+    } catch (error) {
+      span.setStatus({
+        code: SpanStatusCode.ERROR,
+        message: String(error),
+      })
+      throw error
+    } finally {
+      span.end()
+    }
+  })
+}
+```
+
+## What Next.js instruments automatically
+
+Next.js automatically creates spans for:
+
+| Span | Description |
+|------|-------------|
+| `[http.method] [http.route]` | HTTP request handling |
+| `render route (app) [next.route]` | App Router page renders |
+| `fetch [http.method] [http.url]` | Outgoing `fetch()` calls |
+| `executing api route (app) [next.route]` | Route Handler execution |
+| `getServerSideProps [next.route]` | getServerSideProps execution |
+| `getStaticProps [next.route]` | getStaticProps execution |
+| `render route (pages) [next.route]` | Pages Router renders |
+
+## Exporting to an observability backend
+
+Use `@vercel/otel` with a custom exporter:
+
+```ts instrumentation.ts
+import { registerOTel } from '@vercel/otel'
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
+
+export function register() {
+  registerOTel({
+    serviceName: 'next-app',
+    traceExporter: new OTLPTraceExporter({
+      url: process.env.OTEL_EXPORTER_OTLP_ENDPOINT,
+    }),
+  })
+}
+```
+
+Or configure via environment variables (the standard OpenTelemetry approach):
+
+```bash .env
+OTEL_EXPORTER_OTLP_ENDPOINT=https://your-collector:4318
+OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer your-token
+OTEL_SERVICE_NAME=next-app
+```
+
+<Tip>
+`@vercel/otel` is the easiest way to get started. For more control, you can configure the OpenTelemetry SDK directly.
+</Tip>

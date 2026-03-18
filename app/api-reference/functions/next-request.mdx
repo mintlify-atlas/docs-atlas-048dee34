@@ -1,0 +1,117 @@
+---
+title: NextRequest
+description: API reference for NextRequest, which extends the Web Request API with convenience methods for cookies and URL handling.
+---
+
+`NextRequest` extends the native [Web `Request` API](https://developer.mozilla.org/docs/Web/API/Request) with convenience methods for working with cookies and Next.js-specific URL properties.
+
+It is available in [Proxy](/app/api-reference/file-conventions/middleware) and [Route Handlers](/app/api-reference/file-conventions/route).
+
+```ts
+import type { NextRequest } from 'next/server'
+```
+
+## `cookies`
+
+Read or mutate cookies on the incoming request.
+
+### Methods
+
+<ResponseField name="request.cookies.set(name, value)" type="void">
+  Sets a cookie on the request.
+
+  ```ts
+  request.cookies.set('show-banner', 'false')
+  ```
+</ResponseField>
+
+<ResponseField name="request.cookies.get(name)" type="{ name: string, value: string } | undefined">
+  Returns the cookie with the given name, or `undefined`.
+
+  ```ts
+  request.cookies.get('show-banner')
+  // { name: 'show-banner', value: 'false', Path: '/home' }
+  ```
+</ResponseField>
+
+<ResponseField name="request.cookies.getAll(name?)" type="Array<{ name: string, value: string }>">
+  Returns all values for a cookie name, or all cookies if no name given.
+
+  ```ts
+  request.cookies.getAll('experiments')
+  request.cookies.getAll()
+  ```
+</ResponseField>
+
+<ResponseField name="request.cookies.delete(name)" type="boolean">
+  Deletes a cookie. Returns `true` if deleted, `false` if not found.
+
+  ```ts
+  request.cookies.delete('experiments')
+  ```
+</ResponseField>
+
+<ResponseField name="request.cookies.has(name)" type="boolean">
+  Returns `true` if the cookie exists.
+
+  ```ts
+  request.cookies.has('experiments')
+  ```
+</ResponseField>
+
+<ResponseField name="request.cookies.clear()" type="void">
+  Removes all cookies from the request.
+
+  ```ts
+  request.cookies.clear()
+  ```
+</ResponseField>
+
+## `nextUrl`
+
+Extends the native [`URL`](https://developer.mozilla.org/docs/Web/API/URL) API with Next.js-specific properties.
+
+```ts
+// Pathname
+request.nextUrl.pathname
+// /home
+
+// Search params
+request.nextUrl.searchParams
+// { name: 'lee' }
+```
+
+### Available Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `basePath` | `string` | The configured base path. |
+| `buildId` | `string \| undefined` | Next.js build identifier. |
+| `pathname` | `string` | The URL pathname. |
+| `searchParams` | `URLSearchParams` | The parsed query string. |
+
+## Other inherited properties
+
+`NextRequest` inherits all standard `Request` properties:
+
+- `method` — HTTP method (`GET`, `POST`, etc.)
+- `url` — Full request URL as a string
+- `headers` — Request headers
+- `body` — Request body
+- `json()` — Parse body as JSON
+- `text()` — Parse body as text
+- `formData()` — Parse body as FormData
+
+## Example
+
+```ts
+import { type NextRequest, NextResponse } from 'next/server'
+
+export function proxy(request: NextRequest) {
+  const token = request.cookies.get('auth-token')
+  if (!token) {
+    return NextResponse.redirect(new URL('/login', request.url))
+  }
+  return NextResponse.next()
+}
+```

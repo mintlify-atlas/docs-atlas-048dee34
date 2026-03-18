@@ -1,0 +1,119 @@
+---
+title: "Redirecting"
+description: "Learn the different ways to handle redirects in Next.js App Router."
+---
+
+Next.js provides several ways to handle redirects depending on your use case.
+
+## `redirect()` function
+
+Use `redirect()` in Server Components, Server Actions, and Route Handlers:
+
+```tsx app/profile/page.tsx
+import { redirect } from 'next/navigation'
+
+export default async function ProfilePage() {
+  const user = await getUser()
+
+  if (!user) {
+    redirect('/login')
+  }
+
+  return <Profile user={user} />
+}
+```
+
+`redirect()` returns a 307 (Temporary Redirect) by default. Use `permanentRedirect()` for 308 (Permanent Redirect):
+
+```tsx
+import { permanentRedirect } from 'next/navigation'
+
+export default async function OldPage() {
+  permanentRedirect('/new-page')
+}
+```
+
+## `useRouter()` (Client Components)
+
+Use `router.push()` or `router.replace()` in event handlers:
+
+```tsx app/components/logout-button.tsx
+'use client'
+
+import { useRouter } from 'next/navigation'
+
+export function LogoutButton() {
+  const router = useRouter()
+
+  async function handleLogout() {
+    await signOut()
+    router.push('/login')
+  }
+
+  return <button onClick={handleLogout}>Log out</button>
+}
+```
+
+## `next.config.js` redirects
+
+Configure permanent redirects for URL changes at the infrastructure level:
+
+```js next.config.js
+module.exports = {
+  async redirects() {
+    return [
+      // Basic redirect
+      {
+        source: '/about',
+        destination: '/about-us',
+        permanent: true, // 308 status
+      },
+      // Wildcard redirect
+      {
+        source: '/blog/:slug',
+        destination: '/posts/:slug',
+        permanent: false, // 307 status
+      },
+      // Regex redirect
+      {
+        source: '/old-docs/:path(.*)',
+        destination: '/docs/:path',
+        permanent: true,
+      },
+    ]
+  },
+}
+```
+
+## Middleware redirects
+
+Redirect based on request conditions (auth, geo, A/B testing):
+
+```ts middleware.ts
+import { NextResponse, NextRequest } from 'next/server'
+
+export function middleware(request: NextRequest) {
+  const country = request.geo?.country
+
+  if (country === 'DE') {
+    return NextResponse.redirect(new URL('/de', request.url))
+  }
+
+  return NextResponse.next()
+}
+
+export const config = {
+  matcher: '/',
+}
+```
+
+## Choosing the right approach
+
+| Use Case | Approach |
+|----------|----------|
+| Redirect after mutation in Server Action | `redirect()` |
+| Redirect based on auth in Server Component | `redirect()` |
+| Redirect after user event in Client Component | `useRouter()` |
+| URL changes (old → new) | `next.config.js` redirects |
+| Redirect based on request (geo, auth headers) | Middleware |
+| Large number of redirects (10,000+) | Middleware with external data source |

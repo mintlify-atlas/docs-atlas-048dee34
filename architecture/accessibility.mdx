@@ -1,0 +1,126 @@
+---
+title: Accessibility
+description: Built-in accessibility features in Next.js, including route announcements, focus management, and ESLint integration.
+---
+
+The Next.js team is committed to making Next.js accessible to all developers and their end-users. Accessibility features are built into the framework by default to make the web more inclusive.
+
+## Route announcements
+
+When navigating between pages rendered on the server (using standard `<a href>` tags), screen readers and other assistive technology announce the page title when the page loads, letting users know the page has changed.
+
+Next.js also supports client-side transitions for improved performance via `next/link`. To ensure that these transitions are announced to assistive technology, Next.js includes a **route announcer** by default.
+
+The route announcer determines the page name to announce by checking in this order:
+
+1. `document.title`
+2. The `<h1>` element
+3. The URL pathname
+
+<Tip>
+  Give each page in your application a unique and descriptive `<title>` for the most accessible user experience. You can set the page title using the [Metadata API](/app/api-reference/functions/generate-metadata) in the App Router, or the `<Head>` component in the Pages Router.
+</Tip>
+
+## Focus management
+
+Next.js manages focus during client-side navigation. When a route changes, focus is moved to an appropriate element so keyboard users and screen reader users know that new content is available.
+
+## Linting
+
+Next.js includes an [integrated ESLint experience](/pages/api-reference/config) with built-in accessibility rules via `eslint-plugin-jsx-a11y`. These rules catch common accessibility issues early in development.
+
+### Checked rules
+
+The following `jsx-a11y` rules are enabled by default:
+
+<AccordionGroup>
+  <Accordion title="aria-props">
+    Enforces that all `aria-*` attributes used are valid ARIA attributes.
+
+    ```tsx
+    // Bad
+    <div aria-labeledby="id" />
+
+    // Good
+    <div aria-labelledby="id" />
+    ```
+  </Accordion>
+  <Accordion title="aria-proptypes">
+    Enforces that `aria-*` attribute values conform to the expected type for that attribute.
+
+    ```tsx
+    // Bad — aria-hidden expects a boolean string
+    <div aria-hidden="yes" />
+
+    // Good
+    <div aria-hidden="true" />
+    ```
+  </Accordion>
+  <Accordion title="aria-unsupported-elements">
+    Warns when `aria-*` attributes or `role` values are applied to elements that do not support them.
+
+    ```tsx
+    // Bad — <meta> does not support ARIA roles
+    <meta role="presentation" />
+    ```
+  </Accordion>
+  <Accordion title="role-has-required-aria-props">
+    Enforces that elements with ARIA roles include all required attributes for that role.
+
+    ```tsx
+    // Bad — role="checkbox" requires aria-checked
+    <div role="checkbox" />
+
+    // Good
+    <div role="checkbox" aria-checked="false" />
+    ```
+  </Accordion>
+  <Accordion title="role-supports-aria-props">
+    Enforces that ARIA attributes applied to an element are supported by that element's role.
+  </Accordion>
+</AccordionGroup>
+
+The plugin also helps ensure you add `alt` text to `<img>` tags, use correct `aria-*` attributes, and use correct `role` attributes.
+
+### Running the linter
+
+```bash
+next lint
+```
+
+See the [ESLint configuration reference](/pages/api-reference/config) to configure or extend these rules.
+
+## Best practices
+
+<CardGroup cols={2}>
+  <Card title="Unique page titles" icon="type">
+    Set a unique, descriptive `<title>` on every page. The Next.js route announcer uses this to inform screen reader users of page changes.
+  </Card>
+  <Card title="Semantic HTML" icon="code">
+    Use semantic elements (`<nav>`, `<main>`, `<header>`, `<footer>`) to provide structure that assistive technology can interpret.
+  </Card>
+  <Card title="Color contrast" icon="palette">
+    Ensure sufficient color contrast between foreground and background elements. Aim for a minimum contrast ratio of 4.5:1 for normal text.
+  </Card>
+  <Card title="Reduced motion" icon="activity">
+    Respect user preferences for reduced motion using the `prefers-reduced-motion` media query in CSS or JavaScript.
+  </Card>
+</CardGroup>
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+```
+
+## Resources
+
+- [WebAIM WCAG Checklist](https://webaim.org/standards/wcag/checklist)
+- [WCAG 2.2 Guidelines](https://www.w3.org/TR/WCAG22/)
+- [The A11y Project](https://www.a11yproject.com/)
+- [MDN: Color contrast](https://developer.mozilla.org/docs/Web/Accessibility/Understanding_WCAG/Perceivable/Color_contrast)
+- [web.dev: prefers-reduced-motion](https://web.dev/prefers-reduced-motion/)

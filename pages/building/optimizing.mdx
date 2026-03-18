@@ -1,0 +1,235 @@
+---
+title: Optimizing
+description: Optimize your Next.js Pages Router application with built-in image optimization, font optimization, script loading, and bundle analysis.
+---
+
+Next.js provides built-in optimizations for images, fonts, scripts, and more.
+
+## Image Optimization
+
+The `next/image` component extends the HTML `<img>` element with automatic optimization:
+
+- Resizing images for different device sizes
+- Lazy loading by default
+- Modern image formats (WebP, AVIF)
+- Prevents layout shift with width/height requirements
+
+```tsx filename="pages/index.tsx"
+import Image from 'next/image'
+
+export default function Home() {
+  return (
+    <Image
+      src="/hero.jpg"
+      alt="Hero image"
+      width={1200}
+      height={600}
+      priority  // Eagerly load above-the-fold images
+    />
+  )
+}
+```
+
+### Responsive Images
+
+```tsx
+<Image
+  src="/photo.jpg"
+  alt="Photo"
+  fill
+  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+  style={{ objectFit: 'cover' }}
+/>
+```
+
+### Remote Images
+
+To allow remote images, configure the domain in `next.config.js`:
+
+```js filename="next.config.js"
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'example.com',
+        pathname: '/images/**',
+      },
+    ],
+  },
+}
+
+module.exports = nextConfig
+```
+
+### Key Props
+
+| Prop | Type | Description |
+|---|---|---|
+| `src` | `string` | Image source path or URL |
+| `width` | `number` | Width in pixels (required unless `fill`) |
+| `height` | `number` | Height in pixels (required unless `fill`) |
+| `alt` | `string` | Alternative text (required) |
+| `fill` | `boolean` | Fill parent container |
+| `priority` | `boolean` | Preload the image |
+| `quality` | `number` | Image quality 1–100 (default: 75) |
+| `placeholder` | `'blur'\|'empty'` | Show blur-up while loading |
+
+## Font Optimization
+
+`next/font` automatically optimizes fonts. It downloads fonts at build time and serves them as self-hosted assets.
+
+### Google Fonts
+
+```tsx filename="pages/_app.tsx"
+import { Inter, Roboto_Mono } from 'next/font/google'
+import type { AppProps } from 'next/app'
+
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+})
+
+const robotoMono = Roboto_Mono({
+  subsets: ['latin'],
+  variable: '--font-roboto-mono',
+})
+
+export default function MyApp({ Component, pageProps }: AppProps) {
+  return (
+    <main className={`${inter.variable} ${robotoMono.variable}`}>
+      <Component {...pageProps} />
+    </main>
+  )
+}
+```
+
+### Local Fonts
+
+```tsx filename="pages/_app.tsx"
+import localFont from 'next/font/local'
+
+const myFont = localFont({
+  src: '../public/fonts/MyFont.woff2',
+  variable: '--font-my-font',
+})
+```
+
+## Script Optimization
+
+The `next/script` component gives you control over when third-party scripts load.
+
+```tsx filename="pages/index.tsx"
+import Script from 'next/script'
+
+export default function Home() {
+  return (
+    <>
+      <h1>Home Page</h1>
+      <Script
+        src="https://www.googletagmanager.com/gtag/js?id=GA_MEASUREMENT_ID"
+        strategy="afterInteractive"
+      />
+      <Script id="google-analytics" strategy="afterInteractive">
+        {`
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'GA_MEASUREMENT_ID');
+        `}
+      </Script>
+    </>
+  )
+}
+```
+
+### Loading Strategies
+
+| Strategy | Timing | Use Case |
+|---|---|---|
+| `beforeInteractive` | Before page hydration | Critical scripts (polyfills, consent) |
+| `afterInteractive` | After hydration | Analytics, tag managers |
+| `lazyOnload` | Browser idle time | Low-priority scripts |
+| `worker` | Web Worker (experimental) | Offload to background thread |
+
+<Warning>
+  `beforeInteractive` scripts should only be used in `_document.tsx` or through the `strategy` prop on `<Script>` for truly critical scripts.
+</Warning>
+
+## Bundle Analysis
+
+Install `@next/bundle-analyzer` to visualize your JavaScript bundles:
+
+```bash
+npm install @next/bundle-analyzer
+```
+
+```js filename="next.config.js"
+const withBundleAnalyzer = require('@next/bundle-analyzer')({
+  enabled: process.env.ANALYZE === 'true',
+})
+
+/** @type {import('next').NextConfig} */
+const nextConfig = {}
+
+module.exports = withBundleAnalyzer(nextConfig)
+```
+
+Run analysis:
+
+```bash
+ANALYZE=true npm run build
+```
+
+## Lazy Loading
+
+Defer loading components and libraries that aren't immediately needed.
+
+### Dynamic Imports
+
+```tsx
+import dynamic from 'next/dynamic'
+
+const HeavyComponent = dynamic(() => import('../components/HeavyComponent'), {
+  loading: () => <p>Loading...</p>,
+  ssr: false, // Disable SSR for this component
+})
+
+export default function Page() {
+  return <HeavyComponent />
+}
+```
+
+### Lazy-load Named Exports
+
+```tsx
+const DynamicChart = dynamic(
+  () => import('../components/Charts').then((mod) => mod.BarChart),
+  { ssr: false }
+)
+```
+
+## Metadata and SEO
+
+Use the `next/head` component to add metadata to each page:
+
+```tsx filename="pages/blog/[slug].tsx"
+import Head from 'next/head'
+
+export default function Post({ post }) {
+  return (
+    <>
+      <Head>
+        <title>{post.title} | My Blog</title>
+        <meta name="description" content={post.excerpt} />
+        <meta property="og:title" content={post.title} />
+        <meta property="og:image" content={post.coverImage} />
+      </Head>
+      <article>
+        <h1>{post.title}</h1>
+      </article>
+    </>
+  )
+}
+```

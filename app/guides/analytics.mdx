@@ -1,0 +1,146 @@
+---
+title: "Analytics"
+description: "Add analytics and performance monitoring to your Next.js application."
+---
+
+Next.js provides built-in support for measuring and reporting web performance metrics.
+
+## Built-in web vitals
+
+Use the `useReportWebVitals` hook to report Core Web Vitals:
+
+```tsx app/components/web-vitals.tsx
+'use client'
+
+import { useReportWebVitals } from 'next/web-vitals'
+
+export function WebVitals() {
+  useReportWebVitals((metric) => {
+    console.log(metric)
+  })
+
+  return null
+}
+```
+
+Add it to your root layout:
+
+```tsx app/layout.tsx
+import { WebVitals } from '@/components/web-vitals'
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html>
+      <body>
+        <WebVitals />
+        {children}
+      </body>
+    </html>
+  )
+}
+```
+
+## Web Vitals metrics
+
+| Metric | Description | Good |
+|--------|-------------|------|
+| FCP | First Contentful Paint | < 1.8s |
+| LCP | Largest Contentful Paint | < 2.5s |
+| CLS | Cumulative Layout Shift | < 0.1 |
+| FID | First Input Delay | < 100ms |
+| TTFB | Time to First Byte | < 0.8s |
+| INP | Interaction to Next Paint | < 200ms |
+
+## Sending to analytics services
+
+### Google Analytics 4
+
+Use the `@next/third-parties` package for efficient GA4 integration:
+
+```tsx app/layout.tsx
+import { GoogleAnalytics } from '@next/third-parties/google'
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html>
+      <body>{children}</body>
+      <GoogleAnalytics gaId="G-XXXXXXXXXX" />
+    </html>
+  )
+}
+```
+
+### Custom analytics endpoint
+
+```tsx app/components/web-vitals.tsx
+'use client'
+
+import { useReportWebVitals } from 'next/web-vitals'
+
+export function WebVitals() {
+  useReportWebVitals((metric) => {
+    const body = JSON.stringify(metric)
+    const url = '/api/analytics'
+
+    // Use `sendBeacon()` if available, falling back to `fetch()`.
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon(url, body)
+    } else {
+      fetch(url, { body, method: 'POST', keepalive: true })
+    }
+  })
+}
+```
+
+```ts app/api/analytics/route.ts
+export async function POST(request: Request) {
+  const metric = await request.json()
+  // Store the metric in your analytics database
+  await db.insert(metrics).values(metric)
+  return new Response(null, { status: 204 })
+}
+```
+
+## Vercel Analytics
+
+For Vercel deployments, enable the built-in analytics dashboard:
+
+```bash
+npm install @vercel/analytics
+```
+
+```tsx app/layout.tsx
+import { Analytics } from '@vercel/analytics/react'
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html>
+      <body>
+        {children}
+        <Analytics />
+      </body>
+    </html>
+  )
+}
+```
+
+## Vercel Speed Insights
+
+```bash
+npm install @vercel/speed-insights
+```
+
+```tsx app/layout.tsx
+import { SpeedInsights } from '@vercel/speed-insights/next'
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html>
+      <body>
+        {children}
+        <SpeedInsights />
+      </body>
+    </html>
+  )
+}
+```

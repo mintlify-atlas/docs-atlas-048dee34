@@ -1,0 +1,256 @@
+---
+title: Font
+description: API reference for the built-in next/font module for automatic font optimization and self-hosting.
+---
+
+`next/font` automatically optimizes fonts — including custom fonts — and removes external network requests for improved privacy and performance. Fonts are self-hosted at build time with zero layout shift.
+
+```tsx
+// app/layout.tsx
+import { Inter } from 'next/font/google'
+
+const inter = Inter({
+  subsets: ['latin'],
+  display: 'swap',
+})
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en" className={inter.className}>
+      <body>{children}</body>
+    </html>
+  )
+}
+```
+
+## Sources
+
+- **`next/font/google`** — Import any font from Google Fonts by name. No requests are sent to Google at runtime.
+- **`next/font/local`** — Load local font files from your project.
+
+## Options
+
+### `src`
+
+<ParamField path="src" type="string | Array<{path: string, weight?: string, style?: string}>">
+  *(Required for `next/font/local`)* Path to the font file relative to the directory where the font loader is called, or an array for multiple files in a family.
+
+  ```ts
+  // Single file
+  localFont({ src: './fonts/my-font.woff2' })
+
+  // Multiple weights
+  localFont({
+    src: [
+      { path: './Roboto-Regular.woff2', weight: '400', style: 'normal' },
+      { path: './Roboto-Bold.woff2', weight: '700', style: 'normal' },
+    ]
+  })
+  ```
+</ParamField>
+
+### `weight`
+
+<ParamField path="weight" type="string | string[]">
+  Font weight. Required if the font is not a variable font.
+
+  - A single value: `'400'`
+  - A range (variable fonts): `'100 900'`
+  - An array (non-variable Google fonts): `['100', '400', '700']`
+</ParamField>
+
+### `style`
+
+<ParamField path="style" type="string | string[]" default="'normal'">
+  Font style. Accepts `'normal'`, `'italic'`, or `'oblique'` (local fonts). Can be an array for Google fonts.
+</ParamField>
+
+### `subsets`
+
+<ParamField path="subsets" type="string[]">
+  *(Google fonts only)* Character subsets to preload, e.g. `['latin']`. Reduces font file size.
+</ParamField>
+
+### `axes`
+
+<ParamField path="axes" type="string[]">
+  *(Google variable fonts only)* Extra variable font axes to include beyond weight. Find available axes on the [Google variable fonts page](https://fonts.google.com/variablefonts).
+
+  ```ts
+  Inter({ axes: ['slnt'] })
+  ```
+</ParamField>
+
+### `display`
+
+<ParamField path="display" type="'auto' | 'block' | 'swap' | 'fallback' | 'optional'" default="'swap'">
+  CSS `font-display` behavior. Controls how the browser renders text while the font is loading.
+</ParamField>
+
+### `preload`
+
+<ParamField path="preload" type="boolean" default="true">
+  Whether to insert a `<link rel="preload">` for the font. When using `subsets`, the appropriate subset is preloaded.
+</ParamField>
+
+### `fallback`
+
+<ParamField path="fallback" type="string[]">
+  Fallback font stack used if the font fails to load.
+
+  ```ts
+  Inter({ fallback: ['system-ui', 'arial'] })
+  ```
+</ParamField>
+
+### `adjustFontFallback`
+
+<ParamField path="adjustFontFallback" type="boolean | 'Arial' | 'Times New Roman'">
+  Enables an automatic fallback font that reduces Cumulative Layout Shift (CLS).
+
+  - `next/font/google`: `boolean` (default `true`)
+  - `next/font/local`: `'Arial'` | `'Times New Roman'` | `false` (default `'Arial'`)
+</ParamField>
+
+### `variable`
+
+<ParamField path="variable" type="string">
+  CSS variable name to expose the font through, enabling use in external stylesheets.
+
+  ```ts
+  Inter({ variable: '--font-inter' })
+  ```
+
+  Then use `inter.variable` as a class on a parent element, and `var(--font-inter)` in CSS.
+</ParamField>
+
+### `declarations`
+
+<ParamField path="declarations" type="Array<{prop: string, value: string}>">
+  *(Local fonts only)* Additional `@font-face` descriptor key-value pairs.
+
+  ```ts
+  localFont({
+    src: './font.woff2',
+    declarations: [{ prop: 'ascent-override', value: '90%' }]
+  })
+  ```
+</ParamField>
+
+## Return value
+
+The font loader function returns an object with:
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `className` | `string` | CSS class that applies the font. |
+| `style` | `object` | `{ fontFamily }` style object. |
+| `variable` | `string` | CSS variable name (when `variable` option is set). |
+
+## Examples
+
+### Google Fonts
+
+<CodeGroup>
+```tsx TypeScript
+import { Inter } from 'next/font/google'
+
+const inter = Inter({ subsets: ['latin'], display: 'swap' })
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en" className={inter.className}>
+      <body>{children}</body>
+    </html>
+  )
+}
+```
+```jsx JavaScript
+import { Inter } from 'next/font/google'
+
+const inter = Inter({ subsets: ['latin'], display: 'swap' })
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en" className={inter.className}>
+      <body>{children}</body>
+    </html>
+  )
+}
+```
+</CodeGroup>
+
+### Local Fonts
+
+```tsx
+import localFont from 'next/font/local'
+
+const myFont = localFont({
+  src: './my-font.woff2',
+  display: 'swap',
+})
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en" className={myFont.className}>
+      <body>{children}</body>
+    </html>
+  )
+}
+```
+
+### With Tailwind CSS
+
+```tsx
+// app/layout.tsx
+import { Inter } from 'next/font/google'
+
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en" className={`${inter.variable} antialiased`}>
+      <body>{children}</body>
+    </html>
+  )
+}
+```
+
+```css
+/* global.css */
+@import 'tailwindcss';
+
+@theme inline {
+  --font-sans: var(--font-inter);
+}
+```
+
+### Multiple fonts
+
+```ts
+// app/fonts.ts
+import { Inter, Roboto_Mono } from 'next/font/google'
+
+export const inter = Inter({ subsets: ['latin'], display: 'swap' })
+export const roboto_mono = Roboto_Mono({ subsets: ['latin'], display: 'swap' })
+```
+
+```tsx
+// app/layout.tsx
+import { inter } from './fonts'
+
+export default function Layout({ children }) {
+  return (
+    <html lang="en" className={inter.className}>
+      <body>{children}</body>
+    </html>
+  )
+}
+```
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v13.2.0` | `@next/font` renamed to `next/font`. |
+| `v13.0.0` | `@next/font` introduced. |

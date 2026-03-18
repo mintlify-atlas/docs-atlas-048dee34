@@ -1,0 +1,264 @@
+---
+title: layout.js
+description: API reference for the layout.js file convention in the Next.js App Router.
+---
+
+The `layout` file is used to define UI that is **shared** across multiple routes. A layout wraps child layouts and pages, persisting across navigation and maintaining state.
+
+<CodeGroup>
+```tsx title="app/dashboard/layout.tsx"
+export default function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  return <section>{children}</section>
+}
+```
+
+```jsx title="app/dashboard/layout.js"
+export default function DashboardLayout({ children }) {
+  return <section>{children}</section>
+}
+```
+</CodeGroup>
+
+In the [component hierarchy](/app/getting-started/project-structure#component-hierarchy), `layout.js` is the outermost component in a route segment. It wraps `template.js`, `error.js`, `loading.js`, `not-found.js`, and `page.js`.
+
+## Root Layout
+
+The `app` directory **must** include a **root layout** at `app/layout.js`. It defines the `<html>` and `<body>` tags and is shared across every route in your application.
+
+<CodeGroup>
+```tsx title="app/layout.tsx"
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  )
+}
+```
+
+```jsx title="app/layout.js"
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  )
+}
+```
+</CodeGroup>
+
+<Note>
+  Do **not** manually add `<head>` tags like `<title>` or `<meta>` to root layouts. Use the [Metadata API](/app/api-reference/functions/generate-metadata) instead, which handles streaming and deduplication automatically.
+</Note>
+
+## Reference
+
+### Props
+
+<ParamField path="children" type="React.ReactNode" required>
+  The child layout or page nested inside this layout. Next.js automatically populates this with the appropriate route segment's component during rendering.
+</ParamField>
+
+<ParamField path="params" type="Promise<Record<string, string | string[]>>">
+  A promise that resolves to the dynamic route parameters from the root segment down to that layout.
+
+  ```tsx title="app/dashboard/[team]/layout.tsx"
+  export default async function Layout({
+    children,
+    params,
+  }: {
+    children: React.ReactNode
+    params: Promise<{ team: string }>
+  }) {
+    const { team } = await params
+    return (
+      <section>
+        <h1>Team: {team}</h1>
+        {children}
+      </section>
+    )
+  }
+  ```
+
+  | Example Route | URL | `params` |
+  | --- | --- | --- |
+  | `app/dashboard/[team]/layout.js` | `/dashboard/1` | `Promise<{ team: '1' }>` |
+  | `app/shop/[tag]/[item]/layout.js` | `/shop/1/2` | `Promise<{ tag: '1', item: '2' }>` |
+  | `app/blog/[...slug]/layout.js` | `/blog/1/2` | `Promise<{ slug: ['1', '2'] }>` |
+
+  <Note>
+    In Next.js 15+, `params` is a Promise. You must use `async/await` or React's [`use`](https://react.dev/reference/react/use) function to access the values. In version 14 and earlier, `params` was a synchronous prop.
+  </Note>
+</ParamField>
+
+### `LayoutProps` Type Helper
+
+You can type layouts with `LayoutProps` for strongly typed `params` and named parallel route slots inferred from your directory structure. `LayoutProps` is globally available — no import needed.
+
+```tsx title="app/dashboard/layout.tsx"
+export default function Layout(props: LayoutProps<'/dashboard'>) {
+  return (
+    <section>
+      {props.children}
+      {/* If you have app/dashboard/@analytics, it appears as a typed slot: */}
+      {/* {props.analytics} */}
+    </section>
+  )
+}
+```
+
+<Note>
+  Types are generated during `next dev`, `next build`, or `next typegen`. After generation, `LayoutProps` is globally available without importing.
+</Note>
+
+## Caveats
+
+### Layouts do not re-render on navigation
+
+Layouts are cached on the client during navigation to avoid unnecessary server requests. Because layouts do not re-render, they **cannot** directly access:
+
+- **The request object** — use [`headers()`](/app/api-reference/functions/headers) or [`cookies()`](/app/api-reference/functions/cookies) in Server Components instead.
+- **Query parameters** — use the Page [`searchParams`](/app/api-reference/file-conventions/page#searchparams-optional) prop or the [`useSearchParams`](/app/api-reference/functions/use-search-params) hook in a Client Component.
+- **The current pathname** — use the [`usePathname`](/app/api-reference/functions/use-pathname) hook in a Client Component.
+
+```tsx title="app/shop/layout.tsx"
+import { cookies } from 'next/headers'
+
+export default async function Layout({ children }) {
+  const cookieStore = await cookies()
+  const theme = cookieStore.get('theme')
+  return <div data-theme={theme?.value}>{children}</div>
+}
+```
+
+### Interaction with `loading.js`
+
+Because `loading.js` sits **below** `layout.js` in the component hierarchy, it cannot show a Suspense fallback for uncached data fetched inside the layout itself.
+
+To ensure instant navigation with loading states:
+
+- Wrap runtime data access in the layout in its own `<Suspense>` boundary with a fallback.
+- Move uncached data fetching from `layout.js` into `page.js` where `loading.js` can intercept it.
+
+```tsx title="app/dashboard/layout.tsx"
+import { Suspense } from 'react'
+import { NavSkeleton } from './nav-skeleton'
+import { DashboardNav } from './dashboard-nav'
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <Suspense fallback={<NavSkeleton />}>
+        <DashboardNav />
+      </Suspense>
+      <main>{children}</main>
+    </>
+  )
+}
+```
+
+### Layouts cannot pass data to children
+
+Layouts cannot directly pass data down to `children`. However, you can fetch the same data in both a layout and its page — Next.js automatically deduplicates `fetch` requests with the same URL and options.
+
+### Accessing child segments
+
+Layouts do not have access to route segments below themselves. Use [`useSelectedLayoutSegment`](/app/api-reference/functions/use-pathname) or [`useSelectedLayoutSegments`](/app/api-reference/functions/use-pathname) in a Client Component to read child segments.
+
+## Examples
+
+### Metadata
+
+Export a `metadata` object or `generateMetadata` function to set `<head>` content for routes under this layout.
+
+```tsx title="app/layout.tsx"
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = {
+  title: 'My App',
+  description: 'Welcome to my application',
+}
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  )
+}
+```
+
+### Active Nav Links
+
+Use the [`usePathname`](/app/api-reference/functions/use-pathname) hook in a Client Component to determine if a nav link is active.
+
+```tsx title="app/ui/nav-links.tsx"
+'use client'
+
+import { usePathname } from 'next/navigation'
+import Link from 'next/link'
+
+export function NavLinks() {
+  const pathname = usePathname()
+
+  return (
+    <nav>
+      <Link className={pathname === '/' ? 'active' : ''} href="/">
+        Home
+      </Link>
+      <Link className={pathname === '/about' ? 'active' : ''} href="/about">
+        About
+      </Link>
+    </nav>
+  )
+}
+```
+
+```tsx title="app/layout.tsx"
+import { NavLinks } from '@/app/ui/nav-links'
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <NavLinks />
+        <main>{children}</main>
+      </body>
+    </html>
+  )
+}
+```
+
+### Reading `params` in a Client Component
+
+Client Components cannot be `async`, so use React's [`use`](https://react.dev/reference/react/use) function to unwrap the `params` promise.
+
+```tsx title="app/dashboard/[team]/layout.tsx"
+'use client'
+
+import { use } from 'react'
+
+export default function Layout({
+  params,
+}: {
+  params: Promise<{ team: string }>
+}) {
+  const { team } = use(params)
+  return <div>Team: {team}</div>
+}
+```
+
+## Version History
+
+| Version | Changes |
+| --- | --- |
+| `v15.0.0-RC` | `params` is now a Promise. A [codemod](/app/guides/upgrading) is available. |
+| `v13.0.0` | `layout` introduced. |

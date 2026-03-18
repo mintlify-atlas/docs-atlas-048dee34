@@ -1,0 +1,134 @@
+---
+title: "Environment Variables"
+description: "Learn how to add and access environment variables in your Next.js application."
+---
+
+Next.js has built-in support for environment variables from `.env*` files.
+
+## Loading environment variables
+
+Create a `.env` file in the root of your project:
+
+```bash .env
+DB_HOST=localhost
+DB_USER=myuser
+DB_PASS=mypassword
+```
+
+These are automatically loaded into `process.env` and available in Route Handlers and Server Components:
+
+```ts app/api/route.ts
+export async function GET() {
+  const db = await myDB.connect({
+    host: process.env.DB_HOST,
+    username: process.env.DB_USER,
+    password: process.env.DB_PASS,
+  })
+  // ...
+}
+```
+
+<Note>
+Next.js supports multiline variables in `.env` files using actual line breaks or `\n` in double quotes.
+</Note>
+
+## Browser-accessible variables
+
+Environment variables are server-only by default. To expose a variable to the browser, prefix it with `NEXT_PUBLIC_`:
+
+```bash .env
+NEXT_PUBLIC_ANALYTICS_ID=abcdefghijk
+```
+
+Next.js inlines `NEXT_PUBLIC_` variables into the JavaScript bundle at build time:
+
+```js pages/index.js
+setupAnalyticsService(process.env.NEXT_PUBLIC_ANALYTICS_ID)
+```
+
+<Warning>
+`NEXT_PUBLIC_` variables are frozen at build time. If you need runtime values accessible in the browser, you'll need a custom API endpoint.
+</Warning>
+
+## Runtime environment variables
+
+Server environment variables are evaluated at request time during dynamic rendering:
+
+```tsx app/page.tsx
+import { connection } from 'next/server'
+
+export default async function Component() {
+  await connection()
+  const value = process.env.MY_VALUE
+  // ...
+}
+```
+
+## Loading order
+
+Environment variables are looked up in this order (first match wins):
+
+1. `process.env`
+2. `.env.$(NODE_ENV).local`
+3. `.env.local` (not loaded when `NODE_ENV=test`)
+4. `.env.$(NODE_ENV)`
+5. `.env`
+
+## Environment files
+
+| File | Description |
+|------|-------------|
+| `.env` | Default, all environments |
+| `.env.local` | Local overrides, never commit |
+| `.env.development` | Development environment defaults |
+| `.env.production` | Production environment defaults |
+| `.env.test` | Test environment defaults |
+
+<Note>
+All `.env*.local` files should be in `.gitignore`. Never commit secrets to your repository.
+</Note>
+
+## Using `@next/env` outside Next.js
+
+Load environment variables in config files (ORM configs, test runners) using `@next/env`:
+
+<CodeGroup>
+```bash npm
+npm install @next/env
+```
+```bash pnpm
+pnpm add @next/env
+```
+```bash yarn
+yarn add @next/env
+```
+</CodeGroup>
+
+```ts envConfig.ts
+import { loadEnvConfig } from '@next/env'
+
+const projectDir = process.cwd()
+loadEnvConfig(projectDir)
+```
+
+```ts orm.config.ts
+import './envConfig.ts'
+
+export default defineConfig({
+  dbCredentials: {
+    connectionString: process.env.DATABASE_URL!,
+  },
+})
+```
+
+## Referencing other variables
+
+Next.js expands `$VARIABLE` references in `.env` files:
+
+```bash .env
+TWITTER_USER=nextjs
+TWITTER_URL=https://x.com/$TWITTER_USER
+# process.env.TWITTER_URL === 'https://x.com/nextjs'
+```
+
+To use a literal `$`, escape it: `\$`.

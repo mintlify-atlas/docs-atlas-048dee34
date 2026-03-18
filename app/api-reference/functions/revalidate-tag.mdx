@@ -1,0 +1,127 @@
+---
+title: revalidateTag
+description: API reference for revalidateTag to invalidate cached data for a specific cache tag on demand.
+---
+
+`revalidateTag` allows you to invalidate cached data across all pages that use a specific cache tag.
+
+```ts
+import { revalidateTag } from 'next/cache'
+
+revalidateTag('posts', 'max')
+```
+
+## Usage
+
+Can be called in **Server Functions** and **Route Handlers** only. Not available in Client Components or Proxy.
+
+## Parameters
+
+```ts
+revalidateTag(tag: string, profile: string | { expire?: number }): void
+```
+
+<ParamField path="tag" type="string" required>
+  The cache tag to invalidate. Case-sensitive. Max length: 256 characters.
+</ParamField>
+
+<ParamField path="profile" type="string | { expire?: number }">
+  Controls the revalidation behavior:
+
+  - `'max'` *(recommended)*: Marks the tag as stale and uses stale-while-revalidate semantics. Fresh data is fetched in the background on the next visit to any page using that tag.
+  - A custom profile name defined in [`cacheLife`](/app/api-reference/config/next-config).
+  - `{ expire: 0 }`: Immediately expires the entry (blocks the next request). Use for webhook handlers that require immediate invalidation.
+
+  <Warning>
+    Calling `revalidateTag(tag)` without a second argument is deprecated. Pass `'max'` or `{ expire: 0 }` explicitly.
+  </Warning>
+</ParamField>
+
+## Returns
+
+`revalidateTag` returns `void`.
+
+## Assigning tags
+
+Before calling `revalidateTag`, assign tags to cached data using:
+
+**`fetch` with `next.tags`:**
+
+```ts
+fetch(url, { next: { tags: ['posts'] } })
+```
+
+**`cacheTag` inside a `'use cache'` function:**
+
+```ts
+import { cacheTag } from 'next/cache'
+
+async function getData() {
+  'use cache'
+  cacheTag('posts')
+  // ...
+}
+```
+
+## Relationship with `revalidatePath`
+
+| Function | Scope |
+|----------|-------|
+| `revalidateTag` | Invalidates all pages using the tag, regardless of path. |
+| `revalidatePath` | Invalidates a specific page or layout path. |
+
+Use both together for full data consistency:
+
+```ts
+'use server'
+import { revalidatePath, revalidateTag } from 'next/cache'
+
+export async function updatePost() {
+  await updatePostInDatabase()
+  revalidatePath('/blog')       // Refresh the blog page
+  revalidateTag('posts', 'max') // Refresh all pages using 'posts' tag
+}
+```
+
+## Examples
+
+### Server Action
+
+```ts
+'use server'
+import { revalidateTag } from 'next/cache'
+
+export default async function submit() {
+  await addPost()
+  revalidateTag('posts', 'max')
+}
+```
+
+### Route Handler
+
+```ts
+import type { NextRequest } from 'next/server'
+import { revalidateTag } from 'next/cache'
+
+export async function GET(request: NextRequest) {
+  const tag = request.nextUrl.searchParams.get('tag')
+
+  if (tag) {
+    revalidateTag(tag, 'max')
+    return Response.json({ revalidated: true, now: Date.now() })
+  }
+
+  return Response.json({ revalidated: false, message: 'Missing tag' })
+}
+```
+
+### Webhook with immediate expiration
+
+```ts
+// Use { expire: 0 } for external webhooks that require immediate invalidation
+export async function POST(request: NextRequest) {
+  const { tag } = await request.json()
+  revalidateTag(tag, { expire: 0 })
+  return Response.json({ ok: true })
+}
+```

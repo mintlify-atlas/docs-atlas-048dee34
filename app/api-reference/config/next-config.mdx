@@ -1,0 +1,385 @@
+---
+title: next.config.js
+description: API reference for the next.config.js configuration file, covering the most important options for customizing your Next.js application.
+---
+
+Next.js is configured through a `next.config.js` (or `next.config.ts`) file in the root of your project. This file is not included in the browser bundle and is only evaluated on the server side.
+
+```ts title="next.config.ts"
+import type { NextConfig } from 'next'
+
+const nextConfig: NextConfig = {
+  // configuration options
+}
+
+export default nextConfig
+```
+
+You can also use CommonJS syntax:
+
+```js title="next.config.js"
+// @ts-check
+
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  // configuration options
+}
+
+module.exports = nextConfig
+```
+
+## Core Options
+
+### `distDir`
+
+Change the build output directory. Defaults to `.next`.
+
+```js title="next.config.js"
+module.exports = {
+  distDir: 'build',
+}
+```
+
+### `trailingSlash`
+
+By default, Next.js redirects URLs with trailing slashes to their counterparts without. Set to `true` to reverse this behavior.
+
+```js title="next.config.js"
+module.exports = {
+  trailingSlash: true,
+}
+```
+
+**Type:** `boolean` | **Default:** `false`
+
+### `basePath`
+
+Deploy a Next.js application under a sub-path of a domain.
+
+```js title="next.config.js"
+module.exports = {
+  basePath: '/docs',
+}
+```
+
+### `assetPrefix`
+
+Configure a CDN asset prefix for static assets. Useful when deploying to a CDN.
+
+```js title="next.config.js"
+module.exports = {
+  assetPrefix: 'https://cdn.example.com',
+}
+```
+
+### `env`
+
+Hardcode environment variables that are bundled into the client JavaScript at build time. Prefer `.env` files for secret variables.
+
+```js title="next.config.js"
+module.exports = {
+  env: {
+    CUSTOM_KEY: 'my-value',
+  },
+}
+```
+
+### `pageExtensions`
+
+Define which file extensions are treated as pages. Defaults to `['tsx', 'ts', 'jsx', 'js']`.
+
+```js title="next.config.js"
+module.exports = {
+  pageExtensions: ['mdx', 'tsx', 'ts', 'jsx', 'js'],
+}
+```
+
+### `generateBuildId`
+
+Customize the build ID, which is used to identify the current version of the deployed application.
+
+```js title="next.config.js"
+module.exports = {
+  generateBuildId: async () => {
+    return process.env.GIT_HASH ?? 'my-build-id'
+  },
+}
+```
+
+### `generateEtags`
+
+Enable or disable ETag generation for pages. Defaults to `true`.
+
+```js title="next.config.js"
+module.exports = {
+  generateEtags: false,
+}
+```
+
+### `cleanDistDir`
+
+Clear the output directory on each build (except Next.js caches). Defaults to `true`.
+
+```js title="next.config.js"
+module.exports = {
+  cleanDistDir: false,
+}
+```
+
+## Routing
+
+### `headers`
+
+Set custom HTTP headers for incoming request paths.
+
+```js title="next.config.js"
+module.exports = {
+  async headers() {
+    return [
+      {
+        source: '/api/:path*',
+        headers: [
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+          { key: 'X-Custom-Header', value: 'my-value' },
+        ],
+      },
+    ]
+  },
+}
+```
+
+### `redirects`
+
+Map incoming request paths to different destination paths with an HTTP redirect.
+
+```js title="next.config.js"
+module.exports = {
+  async redirects() {
+    return [
+      {
+        source: '/old-page',
+        destination: '/new-page',
+        permanent: true, // 308 (permanent) vs false for 307 (temporary)
+      },
+    ]
+  },
+}
+```
+
+### `rewrites`
+
+Map incoming request paths to different destination paths without changing the browser URL.
+
+```js title="next.config.js"
+module.exports = {
+  async rewrites() {
+    return [
+      {
+        source: '/api/:path*',
+        destination: 'https://api.example.com/:path*',
+      },
+    ]
+  },
+}
+```
+
+### `i18n`
+
+Configure internationalized routing for locale detection and sub-path or domain routing.
+
+```js title="next.config.js"
+module.exports = {
+  i18n: {
+    locales: ['en', 'fr', 'de'],
+    defaultLocale: 'en',
+    domains: [
+      { domain: 'example.fr', defaultLocale: 'fr' },
+      { domain: 'example.de', defaultLocale: 'de' },
+    ],
+  },
+}
+```
+
+## Images
+
+### `images`
+
+Configure the built-in [Image Optimization](/app/api-reference/components/image) behavior.
+
+```js title="next.config.js"
+module.exports = {
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'example.com',
+        port: '',
+        pathname: '/images/**',
+      },
+    ],
+    formats: ['image/avif', 'image/webp'],
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
+    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
+    minimumCacheTTL: 60,
+  },
+}
+```
+
+## TypeScript
+
+### `typescript`
+
+Control TypeScript build behavior.
+
+```js title="next.config.js"
+module.exports = {
+  typescript: {
+    // Dangerously allow builds to succeed even when type errors are present
+    ignoreBuildErrors: false,
+    // Path to a custom tsconfig file
+    tsconfigPath: 'tsconfig.json',
+  },
+}
+```
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `ignoreBuildErrors` | `boolean` | `false` | Skip TypeScript type checking during `next build`. |
+| `tsconfigPath` | `string` | `'tsconfig.json'` | Use a custom `tsconfig` file for builds. |
+
+### `typedRoutes`
+
+Enable statically typed links and navigation methods. Requires TypeScript.
+
+```js title="next.config.js"
+module.exports = {
+  typedRoutes: true,
+}
+```
+
+## Bundler
+
+### `webpack`
+
+Extend or modify the default webpack configuration.
+
+```js title="next.config.js"
+module.exports = {
+  webpack(config, { buildId, dev, isServer, defaultLoaders, nextRuntime, webpack }) {
+    // Modify the config here
+    config.plugins.push(new MyPlugin())
+    return config
+  },
+}
+```
+
+### `transpilePackages`
+
+Automatically transpile packages from `node_modules` (useful for monorepos or external packages that ship untransformed code).
+
+```js title="next.config.js"
+module.exports = {
+  transpilePackages: ['@my-ui/components', 'ui-library'],
+}
+```
+
+### `serverExternalPackages`
+
+Opt specific packages out of Server Component bundling so they use the native Node.js `require`.
+
+```js title="next.config.js"
+module.exports = {
+  serverExternalPackages: ['sharp', '@node-rs/argon2'],
+}
+```
+
+### `bundlePagesRouterDependencies`
+
+Automatically bundle dependencies for Pages Router server-side rendering (similar to App Router's default behavior).
+
+```js title="next.config.js"
+module.exports = {
+  bundlePagesRouterDependencies: true,
+}
+```
+
+## Caching
+
+### `cacheHandler`
+
+Path to a custom module for handling the incremental static regeneration (ISR) cache.
+
+```js title="next.config.js"
+module.exports = {
+  cacheHandler: require.resolve('./cache-handler.js'),
+}
+```
+
+### `cacheMaxMemorySize`
+
+Configure the in-memory cache size in bytes. Set to `0` to disable in-memory caching entirely.
+
+```js title="next.config.js"
+module.exports = {
+  cacheMaxMemorySize: 50 * 1024 * 1024, // 50 MB (default)
+}
+```
+
+## Logging
+
+### `logging`
+
+Control dev server logging behavior.
+
+```js title="next.config.js"
+module.exports = {
+  logging: {
+    fetches: {
+      fullUrl: true,    // Log full URLs for fetch calls
+      hmrRefreshes: false,
+    },
+    incomingRequests: true,  // Log incoming requests
+    serverFunctions: true,   // Log server function invocations
+    browserToTerminal: 'warn', // Forward browser warnings to terminal
+  },
+}
+```
+
+## Experimental Options
+
+Experimental features are subject to change and are not covered by semantic versioning.
+
+```js title="next.config.js"
+module.exports = {
+  experimental: {
+    // Enable React Compiler
+    reactCompiler: true,
+
+    // Typed environment variables
+    typedEnv: true,
+
+    // Server Actions configuration
+    serverActions: {
+      bodySizeLimit: '2mb',
+      allowedOrigins: ['my-proxy.example.com'],
+    },
+
+    // Enable view transitions
+    viewTransition: true,
+
+    // Use Lightning CSS instead of PostCSS
+    useLightningcss: true,
+
+    // Taint API for React
+    taint: true,
+  },
+}
+```
+
+## Version History
+
+| Version | Changes |
+| --- | --- |
+| `v15.0.0` | `next.config.ts` support added. |
+| `v13.0.0` | App Router configuration options added. |
+| `v9.3.0` | `env` support added for environment variables. |

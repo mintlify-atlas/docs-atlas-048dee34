@@ -1,0 +1,257 @@
+---
+title: Routing
+description: Learn how file-system routing works in the Pages Router, including dynamic routes, catch-all routes, nested routes, and API routes.
+---
+
+The Pages Router has a file-system based router built on the concept of pages. When a file is added to the `pages/` directory, it's automatically available as a route.
+
+## Pages and Routes
+
+In Next.js, a **page** is a React component exported from a file in `pages/`. Each file maps to a route based on its name.
+
+```tsx filename="pages/about.tsx"
+export default function About() {
+  return <div>About</div>
+}
+```
+
+### Index Routes
+
+Files named `index` map to the root of the directory:
+
+| File | Route |
+|---|---|
+| `pages/index.tsx` | `/` |
+| `pages/blog/index.tsx` | `/blog` |
+
+### Nested Routes
+
+Nested folders create nested routes:
+
+| File | Route |
+|---|---|
+| `pages/blog/first-post.tsx` | `/blog/first-post` |
+| `pages/dashboard/settings/username.tsx` | `/dashboard/settings/username` |
+
+## Dynamic Routes
+
+Use square brackets to create dynamic segments:
+
+```tsx filename="pages/blog/[slug].tsx"
+import { useRouter } from 'next/router'
+
+export default function Post() {
+  const router = useRouter()
+  return <p>Post: {router.query.slug}</p>
+}
+```
+
+| File | URL | `params` |
+|---|---|---|
+| `pages/blog/[slug].tsx` | `/blog/hello` | `{ slug: 'hello' }` |
+| `pages/blog/[slug].tsx` | `/blog/world` | `{ slug: 'world' }` |
+
+### Catch-all Routes
+
+Add `...` inside brackets to match any number of segments:
+
+| File | URL | `params` |
+|---|---|---|
+| `pages/shop/[...slug].tsx` | `/shop/a` | `{ slug: ['a'] }` |
+| `pages/shop/[...slug].tsx` | `/shop/a/b` | `{ slug: ['a', 'b'] }` |
+| `pages/shop/[...slug].tsx` | `/shop/a/b/c` | `{ slug: ['a', 'b', 'c'] }` |
+
+### Optional Catch-all Routes
+
+Wrap in double brackets to also match the root path:
+
+| File | URL | `params` |
+|---|---|---|
+| `pages/shop/[[...slug]].tsx` | `/shop` | `{ slug: undefined }` |
+| `pages/shop/[[...slug]].tsx` | `/shop/a` | `{ slug: ['a'] }` |
+| `pages/shop/[[...slug]].tsx` | `/shop/a/b` | `{ slug: ['a', 'b'] }` |
+
+## Linking and Navigation
+
+Use `next/link` for client-side navigation between pages:
+
+```tsx filename="pages/index.tsx"
+import Link from 'next/link'
+
+export default function Home() {
+  return (
+    <ul>
+      <li><Link href="/about">About</Link></li>
+      <li><Link href="/blog/hello">Blog Post</Link></li>
+    </ul>
+  )
+}
+```
+
+For programmatic navigation, use the `useRouter` hook:
+
+```tsx
+import { useRouter } from 'next/router'
+
+export default function Page() {
+  const router = useRouter()
+
+  return (
+    <button onClick={() => router.push('/about')}>
+      Go to About
+    </button>
+  )
+}
+```
+
+## Layouts
+
+### Single Shared Layout
+
+Wrap your entire app in a layout via `_app.tsx`:
+
+```tsx filename="pages/_app.tsx"
+import Layout from '../components/Layout'
+import type { AppProps } from 'next/app'
+
+export default function MyApp({ Component, pageProps }: AppProps) {
+  return (
+    <Layout>
+      <Component {...pageProps} />
+    </Layout>
+  )
+}
+```
+
+### Per-Page Layouts
+
+Attach a `getLayout` function to a page for page-specific layouts:
+
+```tsx filename="pages/dashboard.tsx"
+import type { ReactElement } from 'react'
+import DashboardLayout from '../components/DashboardLayout'
+import type { NextPageWithLayout } from './_app'
+
+const Dashboard: NextPageWithLayout = () => {
+  return <p>Dashboard content</p>
+}
+
+Dashboard.getLayout = function getLayout(page: ReactElement) {
+  return <DashboardLayout>{page}</DashboardLayout>
+}
+
+export default Dashboard
+```
+
+```tsx filename="pages/_app.tsx"
+import type { ReactElement, ReactNode } from 'react'
+import type { NextPage } from 'next'
+import type { AppProps } from 'next/app'
+
+export type NextPageWithLayout<P = {}, IP = P> = NextPage<P, IP> & {
+  getLayout?: (page: ReactElement) => ReactNode
+}
+
+type AppPropsWithLayout = AppProps & {
+  Component: NextPageWithLayout
+}
+
+export default function MyApp({ Component, pageProps }: AppPropsWithLayout) {
+  const getLayout = Component.getLayout ?? ((page) => page)
+  return getLayout(<Component {...pageProps} />)
+}
+```
+
+## API Routes
+
+Files inside `pages/api/` are mapped to `/api/*` and treated as serverless API endpoints — they do not increase client bundle size.
+
+```ts filename="pages/api/hello.ts"
+import type { NextApiRequest, NextApiResponse } from 'next'
+
+type Data = { message: string }
+
+export default function handler(
+  req: NextApiRequest,
+  res: NextApiResponse<Data>
+) {
+  res.status(200).json({ message: 'Hello from Next.js!' })
+}
+```
+
+### HTTP Methods
+
+```ts filename="pages/api/posts.ts"
+import type { NextApiRequest, NextApiResponse } from 'next'
+
+export default function handler(req: NextApiRequest, res: NextApiResponse) {
+  if (req.method === 'GET') {
+    res.status(200).json({ posts: [] })
+  } else if (req.method === 'POST') {
+    // create post
+    res.status(201).json({ created: true })
+  } else {
+    res.setHeader('Allow', ['GET', 'POST'])
+    res.status(405).end(`Method ${req.method} Not Allowed`)
+  }
+}
+```
+
+### Dynamic API Routes
+
+```ts filename="pages/api/posts/[id].ts"
+import type { NextApiRequest, NextApiResponse } from 'next'
+
+export default function handler(req: NextApiRequest, res: NextApiResponse) {
+  const { id } = req.query
+  res.status(200).json({ post: { id } })
+}
+```
+
+### Request Helpers
+
+Every API Route has access to:
+
+- `req.cookies` — Cookies sent with the request
+- `req.query` — Query string as an object
+- `req.body` — Parsed request body
+
+### Custom Config
+
+```ts
+export const config = {
+  api: {
+    bodyParser: {
+      sizeLimit: '1mb',
+    },
+    responseLimit: '8mb',
+  },
+  maxDuration: 5, // seconds
+}
+```
+
+### Response Helpers
+
+| Method | Description |
+|---|---|
+| `res.status(code)` | Set HTTP status code |
+| `res.json(body)` | Send JSON response |
+| `res.send(body)` | Send HTTP response |
+| `res.redirect([status,] path)` | Redirect to a path |
+| `res.revalidate(path)` | Trigger on-demand ISR |
+
+## Route Precedence
+
+When multiple routes could match a URL, Next.js uses this order:
+
+1. Predefined routes (e.g., `pages/blog/create.tsx`)
+2. Dynamic routes (e.g., `pages/blog/[slug].tsx`)
+3. Catch-all routes (e.g., `pages/blog/[...slug].tsx`)
+
+## Custom Error Pages
+
+| File | Purpose |
+|---|---|
+| `pages/404.tsx` | Static 404 page |
+| `pages/500.tsx` | Static 500 page |
+| `pages/_error.tsx` | Dynamic error page for other status codes |

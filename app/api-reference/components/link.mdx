@@ -1,0 +1,183 @@
+---
+title: Link
+description: API reference for the built-in next/link component for fast client-side navigation with prefetching.
+---
+
+The `<Link>` component extends the HTML `<a>` element to provide client-side navigation with automatic prefetching. It is the primary way to navigate between routes in Next.js.
+
+```tsx
+import Link from 'next/link'
+
+export default function Page() {
+  return <Link href="/dashboard">Dashboard</Link>
+}
+```
+
+<Note>
+  `<a>` tag attributes like `className` and `target="_blank"` can be passed to `<Link>` and are forwarded to the underlying `<a>` element.
+</Note>
+
+## Props
+
+### `href` (required)
+
+<ParamField path="href" type="string | UrlObject" required>
+  The path or URL to navigate to. Accepts a string or a URL object with `pathname` and `query`.
+
+  ```tsx
+  // String
+  <Link href="/dashboard">Dashboard</Link>
+
+  // URL object
+  <Link href={{ pathname: '/about', query: { name: 'test' } }}>
+    About
+  </Link>
+  ```
+</ParamField>
+
+### `replace`
+
+<ParamField path="replace" type="boolean" default="false">
+  When `true`, replaces the current history entry instead of pushing a new one onto the browser history stack.
+
+  ```tsx
+  <Link href="/dashboard" replace>Dashboard</Link>
+  ```
+</ParamField>
+
+### `scroll`
+
+<ParamField path="scroll" type="boolean" default="true">
+  Controls scroll behavior on navigation. By default, Next.js maintains the current scroll position if the page is visible, or scrolls to the top of the new page.
+
+  Set to `false` to prevent any scroll adjustment.
+
+  ```tsx
+  <Link href="/dashboard" scroll={false}>Dashboard</Link>
+  ```
+</ParamField>
+
+### `prefetch`
+
+<ParamField path="prefetch" type="boolean | null | 'auto'" default="null">
+  Controls prefetching behavior. Only active in production.
+
+  - `null` or `'auto'` (default): prefetch static routes fully; prefetch dynamic routes down to the nearest `loading.js` boundary.
+  - `true`: always prefetch the full route.
+  - `false`: never prefetch, even on hover.
+
+  ```tsx
+  <Link href="/dashboard" prefetch={false}>Dashboard</Link>
+  ```
+</ParamField>
+
+### `onNavigate`
+
+<ParamField path="onNavigate" type="(event: NavigateEvent) => void">
+  Event handler called during client-side navigation. The event object has a `preventDefault()` method to cancel the navigation.
+
+  ```tsx
+  <Link
+    href="/dashboard"
+    onNavigate={(e) => {
+      console.log('Navigating...')
+      // e.preventDefault() to cancel
+    }}
+  >
+    Dashboard
+  </Link>
+  ```
+
+  <Note>
+    `onNavigate` only fires for client-side (SPA) navigations. External URLs, modifier keys (Ctrl/Cmd+Click), and `download` links do not trigger it. Use `onClick` for those cases.
+  </Note>
+</ParamField>
+
+### `transitionTypes`
+
+<ParamField path="transitionTypes" type="string[]">
+  A list of transition type strings passed to `React.addTransitionType` inside the navigation transition. Enables `<ViewTransition>` components to apply different animations based on navigation type.
+
+  ```tsx
+  <Link href="/about" transitionTypes={['slide-in']}>
+    About
+  </Link>
+  ```
+</ParamField>
+
+## Examples
+
+### Linking to dynamic routes
+
+```tsx
+import Link from 'next/link'
+
+export default function PostList({ posts }) {
+  return (
+    <ul>
+      {posts.map((post) => (
+        <li key={post.id}>
+          <Link href={`/blog/${post.slug}`}>{post.title}</Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+```
+
+### Active link styling
+
+```tsx
+'use client'
+
+import { usePathname } from 'next/navigation'
+import Link from 'next/link'
+
+export function NavLinks() {
+  const pathname = usePathname()
+
+  return (
+    <nav>
+      <Link className={pathname === '/' ? 'active' : ''} href="/">Home</Link>
+      <Link className={pathname === '/about' ? 'active' : ''} href="/about">About</Link>
+    </nav>
+  )
+}
+```
+
+### Scrolling to an anchor
+
+```tsx
+<Link href="/dashboard#settings">Settings</Link>
+```
+
+### Blocking navigation for unsaved changes
+
+```tsx
+'use client'
+
+import Link from 'next/link'
+
+export function GuardedLink({ isBlocked, ...props }) {
+  return (
+    <Link
+      onNavigate={(e) => {
+        if (isBlocked && !window.confirm('Leave page? Unsaved changes will be lost.')) {
+          e.preventDefault()
+        }
+      }}
+      {...props}
+    />
+  )
+}
+```
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v15.4.0` | `'auto'` added as alias for default `prefetch` behavior. |
+| `v15.3.0` | `onNavigate` prop added. |
+| `v13.0.0` | Child `<a>` tag no longer required. |
+| `v10.0.0` | `href` for dynamic routes auto-resolved; `as` prop no longer required. |
+| `v1.0.0` | `next/link` introduced. |

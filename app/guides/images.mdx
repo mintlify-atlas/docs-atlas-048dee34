@@ -1,0 +1,159 @@
+---
+title: "Images"
+description: "Optimize images in your Next.js application with the built-in Image component."
+---
+
+Next.js's built-in `<Image>` component extends the HTML `<img>` element with automatic image optimization.
+
+## Features
+
+<CardGroup cols={2}>
+  <Card title="Automatic format conversion" icon="image">
+    Serves WebP or AVIF when the browser supports them.
+  </Card>
+  <Card title="Responsive sizing" icon="expand">
+    Serves appropriately sized images for each device.
+  </Card>
+  <Card title="Lazy loading" icon="clock">
+    Images load only when they enter the viewport.
+  </Card>
+  <Card title="Cumulative Layout Shift prevention" icon="layout">
+    Reserves space to prevent layout shifts as images load.
+  </Card>
+</CardGroup>
+
+## Basic usage
+
+```tsx app/page.tsx
+import Image from 'next/image'
+
+export default function Page() {
+  return (
+    <Image
+      src="/profile.png"
+      width={500}
+      height={500}
+      alt="Profile photo"
+    />
+  )
+}
+```
+
+## Local images
+
+Import local images directly — Next.js automatically determines width and height:
+
+```tsx app/page.tsx
+import Image from 'next/image'
+import profilePic from './profile.png'
+
+export default function Page() {
+  return (
+    <Image
+      src={profilePic}
+      alt="Profile photo"
+      // width and height are inferred automatically
+    />
+  )
+}
+```
+
+## Remote images
+
+For remote URLs, you must provide `width` and `height`, and configure allowed domains in `next.config.js`:
+
+```tsx app/page.tsx
+import Image from 'next/image'
+
+export default function Page() {
+  return (
+    <Image
+      src="https://example.com/photo.png"
+      width={800}
+      height={600}
+      alt="Remote photo"
+    />
+  )
+}
+```
+
+```js next.config.js
+module.exports = {
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'example.com',
+        port: '',
+        pathname: '/**',
+      },
+    ],
+  },
+}
+```
+
+## Priority images
+
+Add `priority` to images that are above the fold (visible on initial load) to preload them:
+
+```tsx app/page.tsx
+<Image
+  src="/hero.png"
+  width={1200}
+  height={600}
+  alt="Hero image"
+  priority
+/>
+```
+
+## Fill layout
+
+Use `fill` to make an image fill its parent container. The parent must have `position: relative`:
+
+```tsx app/page.tsx
+<div style={{ position: 'relative', width: '100%', height: '400px' }}>
+  <Image
+    src="/cover.jpg"
+    alt="Cover"
+    fill
+    style={{ objectFit: 'cover' }}
+  />
+</div>
+```
+
+## Responsive images
+
+Use `sizes` to help the browser select the right image size:
+
+```tsx app/page.tsx
+<Image
+  src="/photo.jpg"
+  alt="Photo"
+  width={800}
+  height={600}
+  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+/>
+```
+
+## Image configuration
+
+Configure image optimization in `next.config.js`:
+
+```js next.config.js
+module.exports = {
+  images: {
+    // Allowed external domains
+    remotePatterns: [
+      { protocol: 'https', hostname: 'example.com' },
+    ],
+    // Custom sizes for responsive images
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
+    // Image formats to serve
+    formats: ['image/avif', 'image/webp'],
+    // Minimum cache TTL for optimized images (seconds)
+    minimumCacheTTL: 60,
+  },
+}
+```
+
+See the [Image component API reference](/app/api-reference/components/image) for all available props.

@@ -1,0 +1,110 @@
+---
+title: Supported Browsers
+description: Browser support targets, built-in polyfills, and JavaScript language feature support in Next.js.
+---
+
+Next.js supports **modern browsers** with zero configuration:
+
+- Chrome 111+
+- Edge 111+
+- Firefox 111+
+- Safari 16.4+
+
+## Browserslist
+
+Next.js supports [Browserslist](https://browsersl.ist) configuration in `package.json`. The default configuration is:
+
+```json filename="package.json"
+{
+  "browserslist": ["chrome 111", "edge 111", "firefox 111", "safari 16.4"]
+}
+```
+
+To target additional browsers, add them to your `browserslist` field. Next.js will adjust polyfills and transpilation accordingly.
+
+## Built-in polyfills
+
+Next.js automatically injects widely-used polyfills. If any of your dependencies include these polyfills, they are eliminated from the production build to avoid duplication. Next.js only loads polyfills for browsers that need them, so most global web traffic does not download them.
+
+| Polyfill | Replaces |
+|---|---|
+| `fetch()` | `whatwg-fetch`, `unfetch` |
+| `URL` | `url` package (Node.js API) |
+| `Object.assign()` | `object-assign`, `object.assign`, `core-js/object/assign` |
+
+## Custom polyfills
+
+If your code or external dependencies require features not covered by the default browser targets, you need to add polyfills yourself.
+
+<Tabs>
+  <Tab title="App Router">
+    Import your polyfills in [`instrumentation-client.js`](/app/api-reference/file-conventions/instrumentation). This file runs before your app initializes on the client.
+
+    ```ts filename="instrumentation-client.ts"
+    import './polyfills'
+    ```
+  </Tab>
+  <Tab title="Pages Router">
+    Add a top-level import in your [Custom `<App>`](/pages/building/routing) or in the individual component that needs it.
+
+    ```tsx filename="pages/_app.tsx"
+    import './polyfills'
+
+    import type { AppProps } from 'next/app'
+
+    export default function MyApp({ Component, pageProps }: AppProps) {
+      return <Component {...pageProps} />
+    }
+    ```
+  </Tab>
+</Tabs>
+
+### Conditional polyfill loading
+
+For best performance, load polyfills only when the browser requires them:
+
+```ts filename="hooks/analytics.ts"
+import { useCallback } from 'react'
+
+export const useAnalytics = () => {
+  const tracker = useCallback(async (data: unknown) => {
+    if (!('structuredClone' in globalThis)) {
+      const mod = await import('polyfills/structured-clone')
+      globalThis.structuredClone = mod.default
+    }
+
+    // Use structuredClone safely here
+  }, [])
+
+  return tracker
+}
+```
+
+This pattern isolates unsupported features to specific UI sections and loads the polyfill lazily only for browsers that need it.
+
+## JavaScript language features
+
+Next.js supports the latest JavaScript features out of the box, in addition to all ES6 features:
+
+| Feature | Specification |
+|---|---|
+| Async/await | ES2017 |
+| Object Rest/Spread Properties | ES2018 |
+| Dynamic `import()` | ES2020 |
+| Optional Chaining (`?.`) | ES2020 |
+| Nullish Coalescing (`??`) | ES2020 |
+| Class Fields and Static Properties | ES2022 |
+
+Features are transpiled down to the browser targets defined in your `browserslist` configuration.
+
+## TypeScript
+
+Next.js has built-in TypeScript support. See the [TypeScript configuration reference](/pages/api-reference/config) for details.
+
+## Custom Babel configuration
+
+If you need to customize Babel beyond what the Next.js Compiler supports, you can provide a `.babelrc` file. Next.js will automatically fall back to Babel when it detects this file. See the [Babel guide](/pages/building/configuring) for details.
+
+<Note>
+  Using a custom Babel configuration disables the Next.js Compiler (SWC) for individual file transforms, which reduces the 17x performance improvement that SWC provides. Only use a custom Babel configuration when the Next.js Compiler does not support the transform you need.
+</Note>

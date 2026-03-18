@@ -1,0 +1,118 @@
+---
+title: Pages Router
+description: The Pages Router is Next.js's original file-system based routing system. Every file in the pages/ directory automatically becomes a route.
+---
+
+The **Pages Router** uses an intuitive file-system router to map each file in the `pages/` directory to a route. Before Next.js 13, it was the primary way to build Next.js applications and remains fully supported today.
+
+<Note>
+  You're viewing the Pages Router documentation. For the latest features — including React Server Components, Streaming, and nested layouts — see the [App Router](/app/introduction) docs.
+</Note>
+
+## What is the Pages Router?
+
+The Pages Router is a file-system based routing model where:
+
+- Every `.js`, `.jsx`, `.ts`, or `.tsx` file inside `pages/` becomes a publicly accessible route
+- `pages/index.tsx` maps to `/`
+- `pages/about.tsx` maps to `/about`
+- `pages/blog/[slug].tsx` maps to `/blog/:slug` (dynamic route)
+- `pages/api/*` files become serverless API endpoints
+
+## When to Use Pages Router vs App Router
+
+<CardGroup cols={2}>
+  <Card title="Use Pages Router when..." icon="file">
+    - Migrating an existing Next.js codebase
+    - Your team is more familiar with the Pages Router patterns
+    - You rely on `getServerSideProps`, `getStaticProps`, or `getInitialProps`
+    - You need mature ecosystem support for your specific use case
+  </Card>
+  <Card title="Use App Router when..." icon="layout">
+    - Starting a new project
+    - You want React Server Components and streaming
+    - You need nested layouts and co-located data fetching
+    - You want to use the latest React and Next.js features
+  </Card>
+</CardGroup>
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="File-system Routing" icon="folder">
+    Create routes by adding files to `pages/`. No route configuration needed.
+  </Card>
+  <Card title="API Routes" icon="code">
+    Build backend API endpoints alongside your UI in `pages/api/`.
+  </Card>
+  <Card title="SSR & SSG" icon="server">
+    Per-page rendering strategies: server-side rendering, static generation, and ISR.
+  </Card>
+  <Card title="Special Files" icon="file-text">
+    `_app.tsx`, `_document.tsx`, and `_error.tsx` for app-wide customization.
+  </Card>
+</CardGroup>
+
+## Rendering Strategies
+
+The Pages Router gives you fine-grained control over how each page is rendered:
+
+| Strategy | Function | When HTML is Generated |
+|---|---|---|
+| Static Site Generation (SSG) | `getStaticProps` | At build time |
+| Server-Side Rendering (SSR) | `getServerSideProps` | On every request |
+| Incremental Static Regeneration (ISR) | `getStaticProps` + `revalidate` | At build time, re-generated in background |
+| Client-Side Rendering (CSR) | `useEffect` / SWR | In the browser |
+
+## Project Structure
+
+```
+my-app/
+├── pages/
+│   ├── _app.tsx        # Global app wrapper
+│   ├── _document.tsx   # Custom HTML document
+│   ├── index.tsx       # Route: /
+│   ├── about.tsx       # Route: /about
+│   ├── blog/
+│   │   └── [slug].tsx  # Route: /blog/:slug
+│   └── api/
+│       └── hello.ts    # API Route: /api/hello
+├── public/             # Static assets
+├── styles/             # CSS files
+└── next.config.js      # Next.js configuration
+```
+
+## Quick Start
+
+Create a new Next.js app with the Pages Router:
+
+```bash
+npx create-next-app@latest my-app
+```
+
+When prompted, choose **No** for the App Router option to use the Pages Router.
+
+Then create your first page:
+
+```tsx filename="pages/index.tsx"
+export default function Home() {
+  return <h1>Hello, Pages Router!</h1>
+}
+```
+
+## Further Reading
+
+<CardGroup cols={2}>
+  <Card title="Installation" href="/pages/getting-started/installation">
+    Set up a new Next.js project with the Pages Router
+  </Card>
+  <Card title="Project Structure" href="/pages/getting-started/project-structure">
+    Learn about files and folders in a Pages Router project
+  </Card>
+  <Card title="Routing" href="/pages/building/routing">
+    Understand file-based routing, dynamic routes, and API routes
+  </Card>
+  <Card title="Data Fetching" href="/pages/building/data-fetching">
+    getStaticProps, getServerSideProps, and client-side fetching
+  </Card>
+</CardGroup>

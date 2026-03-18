@@ -1,0 +1,413 @@
+---
+title: next.config.js Reference
+description: Complete reference for next.config.js configuration options relevant to the Next.js Pages Router.
+---
+
+The `next.config.js` file at the root of your project configures Next.js. It is a regular Node.js module, not parsed by webpack or Babel.
+
+```js filename="next.config.js"
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  // Configuration here
+}
+
+module.exports = nextConfig
+```
+
+## Core Options
+
+### `reactStrictMode`
+
+Enable React Strict Mode for highlighting potential issues:
+
+```js
+module.exports = {
+  reactStrictMode: true,
+}
+```
+
+### `distDir`
+
+Customize the build output directory (default: `.next`):
+
+```js
+module.exports = {
+  distDir: 'build',
+}
+```
+
+### `pageExtensions`
+
+Change which file extensions are treated as pages:
+
+```js
+module.exports = {
+  pageExtensions: ['tsx', 'ts', 'jsx', 'js', 'mdx'],
+}
+```
+
+### `trailingSlash`
+
+Redirect paths without trailing slash to their equivalent with one:
+
+```js
+module.exports = {
+  trailingSlash: true,
+  // /about → /about/
+}
+```
+
+### `basePath`
+
+Serve Next.js under a sub-path:
+
+```js
+module.exports = {
+  basePath: '/docs',
+  // App is served at /docs, /docs/about, etc.
+}
+```
+
+### `compress`
+
+Enable gzip compression for server responses (default: `true`):
+
+```js
+module.exports = {
+  compress: true,
+}
+```
+
+### `poweredByHeader`
+
+Remove the `X-Powered-By: Next.js` header (default: `true`):
+
+```js
+module.exports = {
+  poweredByHeader: false,
+}
+```
+
+### `generateEtags`
+
+Generate ETags for every page (default: `true`):
+
+```js
+module.exports = {
+  generateEtags: false,
+}
+```
+
+## Environment Variables
+
+### `env`
+
+Expose environment variables to the browser bundle at build time:
+
+```js
+module.exports = {
+  env: {
+    CUSTOM_KEY: 'my-value',
+    API_ENDPOINT: process.env.API_ENDPOINT,
+  },
+}
+```
+
+Access in code:
+
+```tsx
+console.log(process.env.CUSTOM_KEY) // 'my-value'
+```
+
+<Note>
+  Prefer `.env` files and `NEXT_PUBLIC_` prefix over `env` in `next.config.js` for secret management.
+</Note>
+
+## Output
+
+### `output`
+
+Change the output mode:
+
+```js
+module.exports = {
+  output: 'standalone', // Minimal Node.js deployment
+  // or
+  output: 'export',     // Static HTML export
+}
+```
+
+| Value | Description |
+|---|---|
+| `undefined` (default) | Standard Next.js output with `node_modules` |
+| `'standalone'` | Self-contained output with minimal files |
+| `'export'` | Static HTML/CSS/JS export (no server required) |
+
+## Routing
+
+### `redirects`
+
+```js
+module.exports = {
+  async redirects() {
+    return [
+      {
+        source: '/old/:slug',
+        destination: '/new/:slug',
+        permanent: true, // 308
+      },
+      {
+        source: '/blog/:path*',
+        has: [{ type: 'query', key: 'preview' }],
+        destination: '/preview/:path*',
+        permanent: false, // 307
+      },
+    ]
+  },
+}
+```
+
+Redirect object fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `source` | `string` | Incoming request path pattern |
+| `destination` | `string` | Path to redirect to |
+| `permanent` | `boolean` | `true` = 308, `false` = 307 |
+| `has` | `array` | Conditional matchers (header, cookie, query, host) |
+| `missing` | `array` | Inverse of `has` |
+
+### `rewrites`
+
+```js
+module.exports = {
+  async rewrites() {
+    return [
+      {
+        source: '/api/v1/:path*',
+        destination: 'https://external.api.com/:path*',
+      },
+    ]
+  },
+}
+```
+
+Rewrites can also return an object with `beforeFiles`, `afterFiles`, and `fallback` arrays for ordering:
+
+```js
+return {
+  beforeFiles: [ /* Checked before filesystem */ ],
+  afterFiles:  [ /* Checked after filesystem, before fallback */ ],
+  fallback:    [ /* Checked after pages and public */ ],
+}
+```
+
+### `headers`
+
+```js
+module.exports = {
+  async headers() {
+    return [
+      {
+        source: '/api/:path*',
+        headers: [
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+          { key: 'Access-Control-Allow-Methods', value: 'GET,POST' },
+        ],
+      },
+      {
+        source: '/(.*)',
+        headers: [
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+        ],
+      },
+    ]
+  },
+}
+```
+
+## Image Optimization
+
+### `images`
+
+```js
+module.exports = {
+  images: {
+    // Allow remote images
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'example.com',
+        port: '',
+        pathname: '/images/**',
+      },
+    ],
+    // Custom image sizes for srcset
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
+    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
+    // Output format
+    formats: ['image/avif', 'image/webp'],
+    // Disable optimization
+    unoptimized: false,
+    // Cache TTL in seconds
+    minimumCacheTTL: 60,
+  },
+}
+```
+
+## TypeScript
+
+### `typescript`
+
+```js
+module.exports = {
+  typescript: {
+    tsconfigPath: './tsconfig.custom.json', // Custom tsconfig path
+    ignoreBuildErrors: false, // Never ignore type errors in production
+  },
+}
+```
+
+## ESLint
+
+### `eslint`
+
+```js
+module.exports = {
+  eslint: {
+    dirs: ['pages', 'components', 'lib'], // Lint these directories
+    ignoreDuringBuilds: false,
+  },
+}
+```
+
+## Webpack
+
+### `webpack`
+
+Extend the webpack configuration:
+
+```js
+module.exports = {
+  webpack: (config, { buildId, dev, isServer, defaultLoaders, nextRuntime, webpack }) => {
+    // Add SVG support
+    config.module.rules.push({
+      test: /\.svg$/,
+      use: ['@svgr/webpack'],
+    })
+
+    // Alias a module
+    config.resolve.alias['@utils'] = path.resolve(__dirname, 'lib/utils')
+
+    return config
+  },
+}
+```
+
+Parameters:
+
+| Param | Description |
+|---|---|
+| `config` | Current webpack config |
+| `buildId` | Unique build identifier |
+| `dev` | Whether in development mode |
+| `isServer` | Whether building for server |
+| `defaultLoaders` | Default loaders: `babel`, `css`, `file` |
+| `nextRuntime` | `'edge'` or `'nodejs'` |
+| `webpack` | webpack module reference |
+
+## Static Export
+
+### `exportPathMap` (Legacy)
+
+Manually define paths for static export:
+
+```js
+module.exports = {
+  exportPathMap: async function (defaultPathMap, { dev, dir, outDir, distDir, buildId }) {
+    return {
+      '/': { page: '/' },
+      '/about': { page: '/about' },
+      '/blog/hello': { page: '/blog/[slug]', query: { slug: 'hello' } },
+    }
+  },
+}
+```
+
+<Note>
+  `exportPathMap` is only used when `output: 'export'` is not set. When using `output: 'export'`, Next.js uses `getStaticPaths` and `getStaticProps` to determine paths automatically.
+</Note>
+
+## Internationalization
+
+### `i18n`
+
+```js
+module.exports = {
+  i18n: {
+    locales: ['en', 'fr', 'de'],
+    defaultLocale: 'en',
+    domains: [
+      {
+        domain: 'example.fr',
+        defaultLocale: 'fr',
+      },
+    ],
+  },
+}
+```
+
+## Other Options
+
+### `assetPrefix`
+
+Use a CDN for static assets:
+
+```js
+const isProd = process.env.NODE_ENV === 'production'
+
+module.exports = {
+  assetPrefix: isProd ? 'https://cdn.example.com' : undefined,
+}
+```
+
+### `crossOrigin`
+
+Set the `crossOrigin` attribute on generated `<script>` tags:
+
+```js
+module.exports = {
+  crossOrigin: 'anonymous', // or 'use-credentials'
+}
+```
+
+### `productionBrowserSourceMaps`
+
+Enable source maps in production browser bundles:
+
+```js
+module.exports = {
+  productionBrowserSourceMaps: true,
+}
+```
+
+### `transpilePackages`
+
+Automatically transpile specific packages:
+
+```js
+module.exports = {
+  transpilePackages: ['some-esm-package', '@scope/package'],
+}
+```
+
+### `serverExternalPackages`
+
+Optionally exclude packages from server-side bundling:
+
+```js
+module.exports = {
+  serverExternalPackages: ['@prisma/client'],
+}
+```

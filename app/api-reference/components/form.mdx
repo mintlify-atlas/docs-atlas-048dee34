@@ -1,0 +1,138 @@
+---
+title: Form
+description: API reference for the built-in next/form component for enhanced forms with client-side navigation and progressive enhancement.
+---
+
+The `<Form>` component extends the HTML `<form>` element with prefetching of loading UI, client-side navigation on submission, and progressive enhancement.
+
+It is especially useful for forms that update URL search params, reducing the boilerplate needed for search and filter UIs.
+
+```tsx
+import Form from 'next/form'
+
+export default function Page() {
+  return (
+    <Form action="/search">
+      {/* On submit, the input value is appended: /search?query=abc */}
+      <input name="query" />
+      <button type="submit">Submit</button>
+    </Form>
+  )
+}
+```
+
+## Behavior
+
+The behavior of `<Form>` depends on the type of the `action` prop:
+
+- **`action` is a string (URL)**: The form acts as a native `GET` form. Form data is URL-encoded as search params and the user navigates to the action path. In addition, Next.js:
+  - Prefetches shared UI (`layout.js`, `loading.js`) for the target path when the form is visible.
+  - Performs a client-side navigation on submit instead of a full page reload.
+
+- **`action` is a function (Server Action)**: The form behaves like a React form — the Server Action is called on submit.
+
+## Props — String `action`
+
+<ParamField path="action" type="string" required>
+  The URL or relative path to navigate to on submit. An empty string `""` navigates to the same route with updated search params.
+</ParamField>
+
+<ParamField path="replace" type="boolean" default="false">
+  When `true`, replaces the current history entry instead of pushing a new one.
+</ParamField>
+
+<ParamField path="scroll" type="boolean" default="true">
+  Controls scroll behavior after navigation. Defaults to scrolling to the top of the new route.
+</ParamField>
+
+<ParamField path="prefetch" type="boolean" default="true">
+  Whether to prefetch the target path when the form becomes visible in the viewport.
+</ParamField>
+
+## Props — Function `action`
+
+<ParamField path="action" type="(formData: FormData) => void | Promise<void>" required>
+  A Server Action called when the form is submitted. The `replace` and `scroll` props are ignored in this mode.
+</ParamField>
+
+## Caveats
+
+- **`onSubmit`**: Can be used to handle form logic, but calling `event.preventDefault()` overrides `<Form>`'s built-in navigation.
+- **`method`, `encType`, `target`**: Not supported — they override `<Form>` behavior. Use a plain HTML `<form>` if needed.
+- **`<input type="file">`**: Submits the filename (not the file object) when `action` is a string.
+- **`formAction`**: Can override `action` on individual `<button>` or `<input type="submit">` elements, but prefetching is not supported for `formAction`.
+
+## Examples
+
+### Search form
+
+```tsx
+// app/page.tsx
+import Form from 'next/form'
+
+export default function Page() {
+  return (
+    <Form action="/search">
+      <input name="query" />
+      <button type="submit">Search</button>
+    </Form>
+  )
+}
+```
+
+```tsx
+// app/search/page.tsx
+export default async function SearchPage({ searchParams }) {
+  const { query } = await searchParams
+  const results = await getSearchResults(query)
+  return <div>{/* render results */}</div>
+}
+```
+
+### With pending state
+
+```tsx
+'use client'
+import { useFormStatus } from 'react-dom'
+
+export default function SearchButton() {
+  const { pending } = useFormStatus()
+  return (
+    <button type="submit">{pending ? 'Searching...' : 'Search'}</button>
+  )
+}
+```
+
+### Server Action mutation
+
+```tsx
+// app/posts/create/page.tsx
+import Form from 'next/form'
+import { createPost } from '@/posts/actions'
+
+export default function Page() {
+  return (
+    <Form action={createPost}>
+      <input name="title" />
+      <button type="submit">Create Post</button>
+    </Form>
+  )
+}
+```
+
+```ts
+// app/posts/actions.ts
+'use server'
+import { redirect } from 'next/navigation'
+
+export async function createPost(formData: FormData) {
+  const post = await db.post.create({ data: { title: formData.get('title') } })
+  redirect(`/posts/${post.id}`)
+}
+```
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v15.0.0` | `next/form` introduced. |

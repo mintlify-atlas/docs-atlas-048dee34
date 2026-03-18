@@ -1,0 +1,261 @@
+---
+title: Turbopack
+description: Turbopack is an incremental bundler written in Rust and built into Next.js. It is the default bundler for both next dev and next build.
+---
+
+Turbopack is an **incremental bundler** optimized for JavaScript and TypeScript, written in Rust, and built into Next.js. It is the **default bundler** for both `next dev` and `next build`.
+
+## Why Turbopack?
+
+<AccordionGroup>
+  <Accordion title="Unified graph">
+    Next.js supports multiple output environments — client, server, and edge. Turbopack uses a **single, unified graph** for all environments, eliminating the complexity of managing multiple compilers and stitching bundles together.
+  </Accordion>
+  <Accordion title="Bundling in development">
+    Some tools skip bundling in development and rely on the browser's native ESM. This approach works for small apps but slows down large apps due to excessive network requests. Turbopack **bundles in development** using an optimized approach that keeps large apps fast.
+  </Accordion>
+  <Accordion title="Incremental computation">
+    Turbopack parallelizes work across CPU cores and **caches results at the function level**. Once a unit of work is complete, Turbopack will not repeat it. This makes rebuilds proportional to the size of the change, not the size of the application.
+  </Accordion>
+  <Accordion title="Lazy bundling">
+    Turbopack only bundles what is actually requested by the dev server. This lazy approach reduces initial compile times and memory usage, especially for large monorepos.
+  </Accordion>
+</AccordionGroup>
+
+## Getting started
+
+Turbopack requires no configuration. It is the default bundler when you run `next dev` or `next build`:
+
+```json filename="package.json"
+{
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  }
+}
+```
+
+### Switching to webpack
+
+If you need webpack instead of Turbopack, pass the `--webpack` flag:
+
+```json filename="package.json"
+{
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start"
+  }
+}
+```
+
+## Supported platforms
+
+Turbopack requires platform-specific native binaries. The following platforms are supported:
+
+| Platform | Architecture |
+|---|---|
+| macOS (Darwin) | x64, ARM64 |
+| Windows | x64, ARM64 |
+| Linux (glibc) | x64, ARM64 |
+| Linux (musl) | x64, ARM64 |
+
+<Note>
+  On platforms without native binaries (e.g. FreeBSD, OpenBSD), Next.js falls back to WebAssembly (WASM) bindings. WASM bindings support SWC compilation and minification but **do not support Turbopack**. Use `--webpack` on these platforms.
+</Note>
+
+## Supported features
+
+### Language features
+
+| Feature | Status | Notes |
+|---|---|---|
+| **JavaScript & TypeScript** | Supported | Uses SWC under the hood. Type-checking is not done by Turbopack — run `tsc --watch` or rely on your IDE. |
+| **ECMAScript (ESNext)** | Supported | Supports the latest ECMAScript features, matching SWC's coverage. |
+| **CommonJS** | Supported | `require()` syntax is handled out of the box. |
+| **ESM** | Supported | Static and dynamic `import` are fully supported. |
+| **Babel** | Supported | Since Next.js 16, Turbopack automatically uses Babel if a configuration file is detected. |
+
+### Framework and React features
+
+| Feature | Status | Notes |
+|---|---|---|
+| **JSX / TSX** | Supported | SWC handles JSX/TSX compilation. |
+| **Fast Refresh** | Supported | No configuration needed. |
+| **React Server Components** | Supported | Turbopack ensures correct server/client bundling for the App Router. |
+| **Root layout creation** | Not supported | Automatic root layout creation is not supported. Turbopack instructs you to create it manually. |
+
+### CSS and styling
+
+| Feature | Status | Notes |
+|---|---|---|
+| **Global CSS** | Supported | Import `.css` files directly. |
+| **CSS Modules** | Supported | `.module.css` files work natively via Lightning CSS. |
+| **CSS Nesting** | Supported | Lightning CSS supports modern CSS nesting. |
+| **`@import` syntax** | Supported | Combine multiple CSS files. |
+| **PostCSS** | Supported | Automatically processes `postcss.config.js` (and `.mjs`, `.cjs`, `.ts` variants) in a Node.js worker pool. |
+| **Sass / SCSS** | Supported | Built-in for Next.js. Custom `sassOptions.functions` are not supported. |
+| **Less** | Planned | Not yet supported by default. Will require a loader config when custom loaders are stable. |
+
+### Assets and module resolution
+
+| Feature | Status | Notes |
+|---|---|---|
+| **Static assets** | Supported | `import img from './img.png'` works out of the box. |
+| **JSON imports** | Supported | Named or default imports from `.json` are supported. |
+| **Path aliases** | Supported | Reads `tsconfig.json`'s `paths` and `baseUrl`. |
+| **Manual aliases** | Supported | Configure `resolveAlias` in `next.config.js`. |
+| **Custom extensions** | Supported | Configure `resolveExtensions` in `next.config.js`. |
+
+### Magic comments
+
+Turbopack supports webpack-compatible magic comments for controlling import behavior on dynamic `import()`, `require()`, `require.resolve()`, and `new Worker()` expressions.
+
+| Comment | Webpack | Turbopack | Description |
+|---|---|---|---|
+| `webpackIgnore: true` | Yes | Yes | Skip bundling, preserve import |
+| `turbopackIgnore: true` | No | Yes | Skip bundling (Turbopack-only) |
+| `turbopackOptional: true` | No | Yes | Suppress resolve errors |
+
+## Configuration
+
+Configure Turbopack in `next.config.js` under the `turbopack` key:
+
+```js filename="next.config.js"
+module.exports = {
+  turbopack: {
+    // Create module aliases (similar to webpack resolve.alias)
+    resolveAlias: {
+      underscore: 'lodash',
+    },
+    // Extend or replace file extensions for module resolution
+    resolveExtensions: ['.mdx', '.tsx', '.ts', '.jsx', '.js', '.json'],
+  },
+}
+```
+
+### Webpack loaders
+
+Turbopack supports a subset of webpack loaders for file transformations:
+
+```js filename="next.config.js"
+module.exports = {
+  turbopack: {
+    rules: {
+      '*.svg': {
+        loaders: ['@svgr/webpack'],
+        as: '*.js',
+      },
+    },
+  },
+}
+```
+
+### Experimental options
+
+The following experimental flags are available under `experimental` in `next.config.js`:
+
+| Option | Dev default | Build default | Description |
+|---|---|---|---|
+| `turbopackFileSystemCacheForDev` | `true` | N/A | Filesystem cache for the dev server. |
+| `turbopackFileSystemCacheForBuild` | N/A | `false` | Filesystem cache for builds (opt-in). |
+| `turbopackMinify` | `false` | `true` | Enable minification. |
+| `turbopackSourceMaps` | `true` | `productionBrowserSourceMaps` | Enable source maps. |
+| `turbopackTreeShaking` | `false` | `false` | Advanced module-fragments tree shaking. |
+| `turbopackScopeHoisting` | `false` | `true` | Enable scope hoisting. Always disabled in dev. |
+| `turbopackModuleIds` | `'named'` | `'deterministic'` | Module ID strategy. |
+
+## Gaps with webpack
+
+Some webpack behaviors differ in Turbopack. These are most relevant when migrating an existing application.
+
+<AccordionGroup>
+  <Accordion title="Filesystem root">
+    Turbopack resolves modules relative to the project root. Files outside the project root are not resolved by default.
+
+    When using `npm link`, `yarn link`, or `pnpm link`, configure the `root` option to include the parent directory:
+
+    ```js filename="next.config.js"
+    module.exports = {
+      turbopack: {
+        root: '../', // parent directory containing both your project and linked dependencies
+      },
+    }
+    ```
+  </Accordion>
+  <Accordion title="CSS Module ordering">
+    Turbopack orders CSS Modules according to the JavaScript import order. Webpack sometimes ignores JS-inferred ordering when it infers a file is side-effect-free.
+
+    If you encounter subtle rendering changes, use `@import` in CSS to force explicit ordering:
+
+    ```css filename="button.module.css"
+    @import './utils.module.css';
+    ```
+  </Accordion>
+  <Accordion title="Sass node_modules imports">
+    Webpack supports the legacy tilde `~` syntax for importing Sass from `node_modules`. Turbopack does not.
+
+    ```scss
+    /* Before (webpack) */
+    @import '~bootstrap/dist/css/bootstrap.min.css';
+
+    /* After (Turbopack) */
+    @import 'bootstrap/dist/css/bootstrap.min.css';
+    ```
+
+    Or configure a resolve alias to handle the tilde:
+
+    ```js filename="next.config.js"
+    module.exports = {
+      turbopack: {
+        resolveAlias: {
+          '~*': '*',
+        },
+      },
+    }
+    ```
+  </Accordion>
+  <Accordion title="Webpack plugins">
+    Turbopack does not support webpack plugins. If you depend on a webpack plugin, you'll need to find a Turbopack-compatible alternative or continue using webpack until equivalent functionality is available.
+
+    Turbopack does support [webpack loaders](/app/api-reference/config/next-config#configuring-webpack-loaders) for file transformations.
+  </Accordion>
+  <Accordion title="Build caching">
+    Webpack has disk build caching via `cache` configuration. Turbopack provides a similar feature currently in beta.
+
+    Filesystem cache for dev is enabled by default (`turbopackFileSystemCacheForDev`). Filesystem cache for builds is opt-in (`turbopackFileSystemCacheForBuild`).
+
+    When comparing performance between webpack and Turbopack, delete the `.next` folder between builds for a fair cold-build comparison.
+  </Accordion>
+</AccordionGroup>
+
+## Unsupported features
+
+The following features are not supported and are not planned:
+
+- **Legacy CSS Modules features:** Standalone `:local`/`:global` pseudo-classes, the `@value` rule, `:import`/`:export` ICSS rules.
+- **`sassOptions.functions`:** Custom Sass functions cannot be executed by Turbopack's Rust-based architecture.
+- **`webpack()` config in `next.config.js`:** Use the `turbopack` key instead.
+- **Yarn PnP:** Not planned.
+- **`experimental.urlImports`:** Not planned.
+- **`experimental.esmExternals`:** Not planned.
+
+## Performance debugging
+
+To generate a trace file for performance or memory investigations:
+
+```bash
+NEXT_TURBOPACK_TRACING=1 next dev
+```
+
+This produces a `.next/dev/trace-turbopack` file. Attach this file when filing a GitHub issue on the [Next.js repo](https://github.com/vercel/next.js).
+
+## Version history
+
+| Version | Changes |
+|---|---|
+| `v16.0.0` | Turbopack becomes the default bundler. Automatic Babel support when a config file is present. |
+| `v15.5.0` | Turbopack `build` support beta. |
+| `v15.3.0` | Experimental `build` support. |
+| `v15.0.0` | Turbopack `dev` stable. |

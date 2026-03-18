@@ -1,0 +1,290 @@
+---
+title: Image
+description: API reference for the built-in next/image component for automatic image optimization.
+---
+
+The `next/image` component extends the HTML `<img>` element with automatic image optimization: resizing, format conversion (WebP/AVIF), lazy loading, and blur placeholders.
+
+```tsx
+import Image from 'next/image'
+
+export default function Page() {
+  return (
+    <Image
+      src="/profile.png"
+      width={500}
+      height={500}
+      alt="Picture of the author"
+    />
+  )
+}
+```
+
+## Props
+
+### `src` (required)
+
+<ParamField path="src" type="string | StaticImport" required>
+  The source of the image. Accepts:
+
+  - An **internal path string** like `"/profile.png"`
+  - An **absolute external URL** like `"https://example.com/image.png"` (must be configured with [`remotePatterns`](#remotepatterns))
+  - A **static import**: `import profile from './profile.png'`
+
+  <Note>
+    For security, the Image Optimization API will not forward headers when fetching the `src` image. If the source requires authentication, use the [`unoptimized`](#unoptimized) prop.
+  </Note>
+</ParamField>
+
+### `alt` (required)
+
+<ParamField path="alt" type="string" required>
+  Describes the image for screen readers and search engines. Also used as fallback text when images are disabled or fail to load.
+
+  Use an empty string (`alt=""`) for purely decorative images that don't add information.
+</ParamField>
+
+### `width` and `height`
+
+<ParamField path="width" type="number">
+  Intrinsic image width in pixels. Used to calculate the aspect ratio and prevent layout shift. Does **not** determine the rendered size — use CSS for that.
+
+  Required unless `fill` is set or the image is a static import.
+</ParamField>
+
+<ParamField path="height" type="number">
+  Intrinsic image height in pixels. Required alongside `width` unless `fill` is set or the image is a static import.
+</ParamField>
+
+### `fill`
+
+<ParamField path="fill" type="boolean">
+  Causes the image to fill its parent element. The parent **must** have `position: relative`, `fixed`, or `absolute`. Defaults to `position: absolute` on the `<img>` element.
+
+  Use `style={{ objectFit: 'cover' }}` to control how the image fills the space.
+</ParamField>
+
+### `loader`
+
+<ParamField path="loader" type="(src: string, width: number, quality?: number) => string">
+  A custom function to generate image URLs. Receives `src`, `width`, and `quality` and returns a URL string.
+
+  ```tsx
+  'use client'
+
+  import Image from 'next/image'
+
+  const imageLoader = ({ src, width, quality }) => {
+    return `https://example.com/${src}?w=${width}&q=${quality || 75}`
+  }
+
+  export default function Page() {
+    return (
+      <Image
+        loader={imageLoader}
+        src="me.png"
+        alt="Picture of the author"
+        width={500}
+        height={500}
+      />
+    )
+  }
+  ```
+
+  <Note>
+    Props that accept functions like `loader` require a Client Component.
+  </Note>
+</ParamField>
+
+### `sizes`
+
+<ParamField path="sizes" type="string">
+  A string describing how wide the image will be at different breakpoints. Used by the browser to pick the right size from the `srcset`.
+
+  ```tsx
+  <Image
+    fill
+    src="/example.png"
+    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+  />
+  ```
+
+  Without `sizes`, Next.js generates a limited `srcset` (1x, 2x). With `sizes`, it generates a full responsive `srcset`.
+</ParamField>
+
+### `quality`
+
+<ParamField path="quality" type="number" default="75">
+  An integer from `1`–`100` controlling the quality of the optimized image. Higher values produce sharper images at larger file sizes.
+
+  Must match a value configured in `next.config.js` `images.qualities` (defaults to `[75]`).
+</ParamField>
+
+### `preload`
+
+<ParamField path="preload" type="boolean" default="false">
+  When `true`, inserts a `<link rel="preload">` tag in the `<head>` to begin loading the image early. Use for LCP images above the fold.
+
+  <Warning>
+    Do not combine `preload` with `loading` or `fetchPriority`. For most LCP images, use `loading="eager"` or `fetchPriority="high"` instead.
+  </Warning>
+</ParamField>
+
+### `loading`
+
+<ParamField path="loading" type="'lazy' | 'eager'" default="'lazy'">
+  Controls when the browser starts loading the image.
+
+  - `lazy` — defer loading until near the viewport
+  - `eager` — load immediately regardless of position
+</ParamField>
+
+### `placeholder`
+
+<ParamField path="placeholder" type="'empty' | 'blur' | 'data:image/...'" default="'empty'">
+  Placeholder shown while the image loads.
+
+  - `empty` — no placeholder
+  - `blur` — blurred version (requires [`blurDataURL`](#blurdataurl); set automatically for static imports of jpg/png/webp/avif)
+  - `data:image/...` — a Data URL used directly as the placeholder
+</ParamField>
+
+### `blurDataURL`
+
+<ParamField path="blurDataURL" type="string">
+  A Data URL to use as a placeholder when `placeholder="blur"`. Automatically set for static image imports. For remote images, generate one with a tool like [Plaiceholder](https://github.com/joe-bell/plaiceholder) or an [online tool](https://png-pixel.com).
+
+  Keep the value small (10px or less) for best performance.
+</ParamField>
+
+### `style`
+
+<ParamField path="style" type="React.CSSProperties">
+  Inline CSS styles passed to the underlying `<img>` element.
+
+  ```tsx
+  <Image
+    src="/my-image.png"
+    style={{ borderRadius: '8px' }}
+    alt="My Image"
+  />
+  ```
+
+  <Tip>When using `style` to set `width`, also set `height: 'auto'` to preserve aspect ratio.</Tip>
+</ParamField>
+
+### `onLoad`
+
+<ParamField path="onLoad" type="(event: React.SyntheticEvent<HTMLImageElement>) => void">
+  Callback invoked when the image finishes loading and the placeholder is removed. Requires a Client Component.
+
+  ```tsx
+  <Image onLoad={(e) => console.log(e.target.naturalWidth)} />
+  ```
+</ParamField>
+
+### `onError`
+
+<ParamField path="onError" type="(event: React.SyntheticEvent<HTMLImageElement>) => void">
+  Callback invoked if the image fails to load. Requires a Client Component.
+
+  ```tsx
+  <Image onError={(e) => console.error(e.target.id)} />
+  ```
+</ParamField>
+
+### `unoptimized`
+
+<ParamField path="unoptimized" type="boolean" default="false">
+  When `true`, serves the source image as-is without changing quality, size, or format. Useful for SVGs, animated GIFs, or images under 1KB.
+
+  Can be set globally in `next.config.js`:
+  ```js
+  module.exports = { images: { unoptimized: true } }
+  ```
+</ParamField>
+
+### `overrideSrc`
+
+<ParamField path="overrideSrc" type="string">
+  Overrides the auto-generated `src` attribute on the output `<img>` while keeping the optimized `srcset`. Useful when migrating from `<img>` to `<Image>` and preserving SEO image ranking.
+
+  ```tsx
+  <Image src="/profile.jpg" overrideSrc="/override.jpg" />
+  ```
+</ParamField>
+
+### `decoding`
+
+<ParamField path="decoding" type="'async' | 'sync' | 'auto'" default="'async'">
+  Hint to the browser for image decoding strategy:
+
+  - `async` — decode asynchronously so other content isn't blocked
+  - `sync` — decode synchronously for atomic presentation
+  - `auto` — browser decides
+</ParamField>
+
+## `getImageProps`
+
+Returns the props that would be passed to the underlying `<img>` element, without rendering a React component. Useful for `<picture>`, canvas, or CSS background images.
+
+```tsx
+import { getImageProps } from 'next/image'
+
+const { props } = getImageProps({
+  src: '/desktop.jpg',
+  width: 1440,
+  height: 875,
+  quality: 80,
+  alt: 'Desktop image',
+})
+```
+
+### Art direction example
+
+```tsx
+import { getImageProps } from 'next/image'
+
+export default function Home() {
+  const { props: { srcSet: desktop } } = getImageProps({
+    src: '/desktop.jpg', width: 1440, height: 875, alt: 'Desktop',
+  })
+  const { props: { srcSet: mobile, ...rest } } = getImageProps({
+    src: '/mobile.jpg', width: 750, height: 1334, alt: 'Mobile',
+  })
+
+  return (
+    <picture>
+      <source media="(min-width: 1000px)" srcSet={desktop} />
+      <source media="(min-width: 500px)" srcSet={mobile} />
+      <img {...rest} style={{ width: '100%', height: 'auto' }} />
+    </picture>
+  )
+}
+```
+
+## Configuration options
+
+Configure the Image component globally in `next.config.js` under `images`:
+
+| Option | Description |
+|--------|-------------|
+| `remotePatterns` | Allowlist of remote image URLs (supports wildcards). |
+| `localPatterns` | Restrict which local paths can be optimized. |
+| `qualities` | Allowed quality values (default `[75]`). Required from Next.js 16. |
+| `formats` | Output formats: `['image/webp']` or `['image/avif', 'image/webp']`. |
+| `deviceSizes` | Breakpoints for device widths (default `[640, 750, 828, 1080, 1200, 1920, 2048, 3840]`). |
+| `imageSizes` | Widths for smaller images (default `[32, 48, 64, 96, 128, 256, 384]`). |
+| `minimumCacheTTL` | Cache lifetime in seconds (default `14400` / 4 hours). |
+| `loaderFile` | Path to a custom image loader file. |
+| `unoptimized` | Disable optimization for all images. |
+| `dangerouslyAllowSVG` | Allow serving SVG images (security risk; use with `contentSecurityPolicy`). |
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v16.0.0` | `preload` prop added, `priority` deprecated, `qualities` default changed to `[75]`. |
+| `v15.3.0` | `remotePatterns` supports array of `URL` objects. |
+| `v14.2.23` | `qualities` configuration added. |
+| `v13.0.0` | `next/image` introduced. |

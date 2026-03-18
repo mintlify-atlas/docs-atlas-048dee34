@@ -1,0 +1,207 @@
+---
+title: Project Structure
+description: An overview of the folder and file conventions in a Next.js Pages Router project, including special files like _app.tsx, _document.tsx, and _error.tsx.
+---
+
+This page covers the file and folder conventions in a Next.js Pages Router project.
+
+## Top-level Folders
+
+| Folder | Description |
+|---|---|
+| `pages/` | File-system router — every file is a route |
+| `public/` | Static assets served at `/` |
+| `styles/` | CSS files (convention, not required) |
+| `components/` | Shared React components (convention) |
+| `lib/` | Utility functions and shared logic (convention) |
+
+## Top-level Files
+
+| File | Description |
+|---|---|
+| `next.config.js` | Next.js configuration |
+| `package.json` | Project dependencies and scripts |
+| `tsconfig.json` | TypeScript configuration |
+| `.eslintrc.json` | ESLint configuration |
+| `.env` | Environment variables (all environments) |
+| `.env.local` | Local environment variables (git-ignored) |
+| `.env.production` | Production environment variables |
+| `.env.development` | Development environment variables |
+
+## Pages Directory Conventions
+
+### Special Files
+
+| File | Route | Purpose |
+|---|---|---|
+| `pages/_app.tsx` | N/A | Custom App — wraps all pages |
+| `pages/_document.tsx` | N/A | Custom Document — HTML shell |
+| `pages/_error.tsx` | N/A | Custom error page |
+| `pages/404.tsx` | `/404` | Custom 404 page |
+| `pages/500.tsx` | `/500` | Custom 500 page |
+| `pages/index.tsx` | `/` | Home page |
+
+### Routing Files
+
+| Convention | Route |
+|---|---|
+| `pages/about.tsx` | `/about` |
+| `pages/blog/index.tsx` | `/blog` |
+| `pages/blog/[slug].tsx` | `/blog/:slug` |
+| `pages/shop/[...slug].tsx` | `/shop/*` |
+| `pages/shop/[[...slug]].tsx` | `/shop` and `/shop/*` |
+| `pages/api/hello.ts` | `/api/hello` (API Route) |
+
+## Special Files in Detail
+
+### `_app.tsx`
+
+The custom App component wraps every page. Use it for:
+- Shared layouts
+- Global state (context providers)
+- Global CSS imports
+- Page transition animations
+
+```tsx filename="pages/_app.tsx"
+import type { AppProps } from 'next/app'
+import '../styles/globals.css'
+
+export default function MyApp({ Component, pageProps }: AppProps) {
+  return <Component {...pageProps} />
+}
+```
+
+### `_document.tsx`
+
+The custom Document customizes the `<html>` and `<body>` tags. It only renders on the server.
+
+```tsx filename="pages/_document.tsx"
+import { Html, Head, Main, NextScript } from 'next/document'
+
+export default function Document() {
+  return (
+    <Html lang="en">
+      <Head />
+      <body>
+        <Main />
+        <NextScript />
+      </body>
+    </Html>
+  )
+}
+```
+
+<Warning>
+  `_document.tsx` is server-only. Do not add React state, event handlers, or browser APIs here.
+</Warning>
+
+### `_error.tsx`
+
+Customizes error pages for both 4xx and 5xx status codes.
+
+```tsx filename="pages/_error.tsx"
+import type { NextPageContext } from 'next'
+
+interface ErrorProps {
+  statusCode: number
+}
+
+function Error({ statusCode }: ErrorProps) {
+  return (
+    <p>
+      {statusCode
+        ? `An error ${statusCode} occurred on server`
+        : 'An error occurred on client'}
+    </p>
+  )
+}
+
+Error.getInitialProps = ({ res, err }: NextPageContext) => {
+  const statusCode = res ? res.statusCode : err ? err.statusCode : 404
+  return { statusCode }
+}
+
+export default Error
+```
+
+### `404.tsx`
+
+A static 404 page, generated at build time:
+
+```tsx filename="pages/404.tsx"
+export default function Custom404() {
+  return <h1>404 - Page Not Found</h1>
+}
+```
+
+## Component Colocation
+
+You can colocate non-page files inside `pages/` — only files that export a default React component are treated as routes. A common pattern is to keep shared components outside `pages/`:
+
+```
+my-app/
+├── components/
+│   ├── Button.tsx
+│   ├── Layout.tsx
+│   └── Navbar.tsx
+├── lib/
+│   ├── api.ts
+│   └── utils.ts
+├── pages/
+│   ├── _app.tsx
+│   ├── _document.tsx
+│   ├── index.tsx
+│   └── blog/
+│       └── [slug].tsx
+└── styles/
+    └── globals.css
+```
+
+## `src/` Directory
+
+Next.js supports placing `pages/` inside a `src/` directory:
+
+```
+my-app/
+├── src/
+│   └── pages/
+│       └── index.tsx
+├── public/
+└── next.config.js
+```
+
+<Note>
+  The `src/` directory takes lower priority than the root `pages/` directory. Do not use both.
+</Note>
+
+## TypeScript Types
+
+Key types for the Pages Router:
+
+| Type | Description |
+|---|---|
+| `NextPage` | Type for page components |
+| `AppProps` | Props for `_app.tsx` |
+| `GetStaticProps` | Type for `getStaticProps` function |
+| `GetStaticPaths` | Type for `getStaticPaths` function |
+| `GetServerSideProps` | Type for `getServerSideProps` function |
+| `NextApiRequest` | Request object in API routes |
+| `NextApiResponse` | Response object in API routes |
+
+```tsx
+import type { NextPage, GetStaticProps } from 'next'
+
+interface Props {
+  data: string
+}
+
+const Page: NextPage<Props> = ({ data }) => {
+  return <div>{data}</div>
+}
+
+export const getStaticProps: GetStaticProps<Props> = async () => {
+  return { props: { data: 'hello' } }
+}
+
+export default Page
+```

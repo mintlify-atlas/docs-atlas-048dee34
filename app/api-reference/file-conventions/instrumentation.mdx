@@ -1,0 +1,149 @@
+---
+title: instrumentation.js
+description: API reference for the instrumentation.js file convention for integrating observability tools in Next.js.
+---
+
+The `instrumentation.js|ts` file integrates observability tools into your Next.js application, enabling you to track performance and behavior and to debug issues in production.
+
+Place the file in the **root** of your application (or inside `src/` if using that structure).
+
+<CodeGroup>
+```ts title="instrumentation.ts"
+import { registerOTel } from '@vercel/otel'
+
+export function register() {
+  registerOTel('next-app')
+}
+```
+
+```js title="instrumentation.js"
+import { registerOTel } from '@vercel/otel'
+
+export function register() {
+  registerOTel('next-app')
+}
+```
+</CodeGroup>
+
+## Exports
+
+### `register` (optional)
+
+The file exports a `register` function that is called **once** when a new Next.js server instance starts. It must complete before the server is ready to handle requests. `register` can be an `async` function.
+
+Use `register` to:
+
+- Initialize OpenTelemetry or other tracing providers.
+- Set up global error tracking (e.g., Sentry).
+- Perform one-time server startup tasks.
+
+```ts title="instrumentation.ts"
+export function register() {
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    // Node.js-specific setup
+    require('./register.node')
+  } else if (process.env.NEXT_RUNTIME === 'edge') {
+    // Edge-specific setup
+    require('./register.edge')
+  }
+}
+```
+
+### `onRequestError` (optional)
+
+Export an `onRequestError` function to track **server errors** with a custom observability provider. It is triggered when the Next.js server captures an error.
+
+<Warning>
+  If you run async tasks in `onRequestError`, make sure they are awaited. Otherwise the function may exit before reporting completes.
+</Warning>
+
+```ts title="instrumentation.ts"
+import { type Instrumentation } from 'next'
+
+export const onRequestError: Instrumentation.onRequestError = async (
+  err,
+  request,
+  context
+) => {
+  await fetch('https://your-error-service.com/report', {
+    method: 'POST',
+    body: JSON.stringify({
+      message: err.message,
+      digest: err.digest,
+      request,
+      context,
+    }),
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+```
+
+#### `onRequestError` Parameters
+
+<ParamField path="error" type="Error & { digest: string }" required>
+  The caught error. The `digest` property is a unique identifier for the error that can be matched against server-side logs.
+
+  <Note>
+    The `error` instance might not be the original error — React may process errors during Server Component rendering. Use `error.digest` to identify the actual error type.
+  </Note>
+</ParamField>
+
+<ParamField path="request" type="object" required>
+  Read-only request information associated with the error.
+
+  ```ts
+  {
+    path: string    // resource path, e.g. /blog?name=foo
+    method: string  // HTTP method, e.g. GET, POST
+    headers: { [key: string]: string | string[] }
+  }
+  ```
+</ParamField>
+
+<ParamField path="context" type="object" required>
+  The context in which the error occurred.
+
+  ```ts
+  {
+    routerKind: 'Pages Router' | 'App Router'
+    routePath: string   // e.g. /app/blog/[dynamic]
+    routeType: 'render' | 'route' | 'action' | 'proxy'
+    renderSource:
+      | 'react-server-components'
+      | 'react-server-components-payload'
+      | 'server-rendering'
+    revalidateReason: 'on-demand' | 'stale' | undefined
+    renderType: 'dynamic' | 'dynamic-resume'
+  }
+  ```
+</ParamField>
+
+## Specifying the Runtime
+
+The `instrumentation.js` file works in both the **Node.js** and **Edge** runtimes. Use `process.env.NEXT_RUNTIME` to conditionally load runtime-specific code:
+
+```js title="instrumentation.js"
+export function register() {
+  if (process.env.NEXT_RUNTIME === 'edge') {
+    return require('./register.edge')
+  } else {
+    return require('./register.node')
+  }
+}
+
+export function onRequestError() {
+  if (process.env.NEXT_RUNTIME === 'edge') {
+    return require('./on-request-error.edge')
+  } else {
+    return require('./on-request-error.node')
+  }
+}
+```
+
+## Version History
+
+| Version | Changes |
+| --- | --- |
+| `v15.0.0` | `onRequestError` introduced; `instrumentation` is now stable. |
+| `v14.0.4` | Turbopack support for `instrumentation`. |
+| `v13.2.0` | `instrumentation` introduced as an experimental feature. |

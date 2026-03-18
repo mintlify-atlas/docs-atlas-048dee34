@@ -1,0 +1,135 @@
+---
+title: "Upgrading"
+description: "Learn how to upgrade your Next.js application to the latest version."
+---
+
+Keep your Next.js application up-to-date to benefit from new features, performance improvements, and security fixes.
+
+## Upgrading to the latest version
+
+Run the official codemod to automatically upgrade and apply breaking change fixes:
+
+```bash
+npx @next/codemod@canary upgrade latest
+```
+
+Or upgrade manually:
+
+<CodeGroup>
+```bash npm
+npm install next@latest react@latest react-dom@latest
+```
+```bash pnpm
+pnpm add next@latest react@latest react-dom@latest
+```
+```bash yarn
+yarn add next@latest react@latest react-dom@latest
+```
+</CodeGroup>
+
+## Codemods
+
+Next.js provides codemods to automatically migrate deprecated APIs:
+
+```bash
+npx @next/codemod@latest <transform> <path>
+```
+
+### Available codemods
+
+| Codemod | Description |
+|---------|-------------|
+| `next-async-request-api` | Migrate to async request APIs (`cookies()`, `headers()`, `params`) |
+| `next-request-geo-ip` | Migrate `NextRequest` geo and IP properties |
+| `use-cache-directive` | Add `use cache` directive to cached components |
+| `app-dir-metadata-route-entry` | Convert metadata files to route entries |
+| `metadata-to-viewport-export` | Move viewport config to separate export |
+| `built-in-next-font` | Migrate from `@next/font` to built-in `next/font` |
+
+Run a specific codemod:
+
+```bash
+# Migrate async request APIs in the app directory
+npx @next/codemod@latest next-async-request-api ./app
+```
+
+## Version guides
+
+### Next.js 15
+
+Key changes:
+
+- **Async request APIs**: `cookies()`, `headers()`, `params`, and `searchParams` are now async
+- **Turbopack stable**: Turbopack is now the default bundler for `next dev`
+- **React 19 RC**: Includes React 19 RC by default
+
+Migration:
+
+```tsx app/page.tsx
+// Before (Next.js 14)
+export default function Page({ params }: { params: { slug: string } }) {
+  return <div>{params.slug}</div>
+}
+
+// After (Next.js 15)
+export default async function Page({
+  params,
+}: {
+  params: Promise<{ slug: string }>
+}) {
+  const { slug } = await params
+  return <div>{slug}</div>
+}
+```
+
+### Next.js 14
+
+Key changes:
+
+- **Server Actions stable**: `use server` directive is now stable
+- **Partial Pre-rendering (experimental)**: Combines static and dynamic rendering
+- **Metadata API updates**: `viewport` config moved to separate export
+
+### Next.js 13
+
+Key changes:
+
+- **App Router**: New file-system router with nested layouts, Server Components
+- **`next/image` improvements**: Simplified required props
+- **`next/font`**: New font system replacing `@next/font`
+
+## Checking your current version
+
+```bash
+npx next --version
+# or
+cat node_modules/next/package.json | grep '"version"'
+```
+
+## Breaking change checklist
+
+Before upgrading major versions:
+
+<Steps>
+  <Step title="Read the changelog">
+    Check the [Next.js changelog](https://github.com/vercel/next.js/blob/canary/UPGRADING.md) for breaking changes.
+  </Step>
+  <Step title="Run the upgrade codemod">
+    ```bash
+    npx @next/codemod@canary upgrade latest
+    ```
+  </Step>
+  <Step title="Fix TypeScript errors">
+    ```bash
+    npx tsc --noEmit
+    ```
+  </Step>
+  <Step title="Test locally">
+    ```bash
+    npm run build && npm run start
+    ```
+  </Step>
+  <Step title="Deploy to staging">
+    Verify the upgraded application in a staging environment before deploying to production.
+  </Step>
+</Steps>

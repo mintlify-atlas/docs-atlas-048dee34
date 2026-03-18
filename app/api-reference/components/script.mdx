@@ -1,0 +1,185 @@
+---
+title: Script
+description: API reference for the built-in next/script component for optimizing third-party script loading.
+---
+
+The `<Script>` component gives you fine-grained control over when third-party scripts are loaded, allowing you to boost performance without sacrificing functionality.
+
+```tsx
+import Script from 'next/script'
+
+export default function Dashboard() {
+  return (
+    <>
+      <Script src="https://example.com/script.js" />
+    </>
+  )
+}
+```
+
+## Props
+
+### `src` (required for external scripts)
+
+<ParamField path="src" type="string">
+  URL of an external script to load. Required unless you use an inline script body as children.
+
+  ```tsx
+  <Script src="https://example.com/script.js" />
+  ```
+</ParamField>
+
+### `strategy`
+
+<ParamField path="strategy" type="'beforeInteractive' | 'afterInteractive' | 'lazyOnload' | 'worker'" default="'afterInteractive'">
+  Controls when the script is loaded relative to page hydration.
+
+  <Expandable title="Strategy options">
+    **`beforeInteractive`** — Script is injected into the initial server HTML and executes before any Next.js module or page hydration. Use for critical scripts (bot detectors, consent managers). Must be placed in the root layout.
+
+    **`afterInteractive`** (default) — Script loads after some hydration has occurred. Suitable for tag managers and analytics.
+
+    **`lazyOnload`** — Script loads during browser idle time, after all resources are fetched. Good for chat widgets and social media embeds.
+
+    **`worker`** *(experimental)* — Script is offloaded to a Web Worker. Only works in `pages/` directory. Requires `experimental.nextScriptWorkers: true` in `next.config.js`.
+  </Expandable>
+</ParamField>
+
+### `onLoad`
+
+<ParamField path="onLoad" type="() => void">
+  Callback executed once after the script finishes loading. Only works with `afterInteractive` or `lazyOnload` strategies. Requires a Client Component.
+
+  ```tsx
+  'use client'
+
+  import Script from 'next/script'
+
+  export default function Page() {
+    return (
+      <Script
+        src="https://cdnjs.cloudflare.com/ajax/libs/lodash.js/4.17.20/lodash.min.js"
+        onLoad={() => {
+          console.log(_.sample([1, 2, 3, 4]))
+        }}
+      />
+    )
+  }
+  ```
+
+  <Warning>
+    `onLoad` cannot be used with `beforeInteractive`. Use `onReady` for that case.
+  </Warning>
+</ParamField>
+
+### `onReady`
+
+<ParamField path="onReady" type="() => void">
+  Callback executed after the script loads **and** every time the component re-mounts (e.g., after navigation). Requires a Client Component.
+
+  ```tsx
+  'use client'
+
+  import { useRef } from 'react'
+  import Script from 'next/script'
+
+  export default function Page() {
+    const mapRef = useRef()
+
+    return (
+      <>
+        <div ref={mapRef}></div>
+        <Script
+          id="google-maps"
+          src="https://maps.googleapis.com/maps/api/js"
+          onReady={() => {
+            new google.maps.Map(mapRef.current, {
+              center: { lat: -34.397, lng: 150.644 },
+              zoom: 8,
+            })
+          }}
+        />
+      </>
+    )
+  }
+  ```
+</ParamField>
+
+### `onError`
+
+<ParamField path="onError" type="(error: Error) => void">
+  Callback invoked if the script fails to load. Requires a Client Component. Cannot be used with `beforeInteractive`.
+
+  ```tsx
+  'use client'
+
+  import Script from 'next/script'
+
+  export default function Page() {
+    return (
+      <Script
+        src="https://example.com/script.js"
+        onError={(e) => console.error('Script failed to load', e)}
+      />
+    )
+  }
+  ```
+</ParamField>
+
+## Loading Strategy Examples
+
+<Tabs>
+  <Tab title="beforeInteractive">
+    ```tsx
+    // app/layout.tsx
+    import Script from 'next/script'
+
+    export default function RootLayout({ children }) {
+      return (
+        <html lang="en">
+          <body>
+            {children}
+            <Script
+              src="https://example.com/script.js"
+              strategy="beforeInteractive"
+            />
+          </body>
+        </html>
+      )
+    }
+    ```
+  </Tab>
+  <Tab title="afterInteractive">
+    ```tsx
+    // app/page.tsx
+    import Script from 'next/script'
+
+    export default function Page() {
+      return (
+        <Script src="https://example.com/script.js" strategy="afterInteractive" />
+      )
+    }
+    ```
+  </Tab>
+  <Tab title="lazyOnload">
+    ```tsx
+    // app/page.tsx
+    import Script from 'next/script'
+
+    export default function Page() {
+      return (
+        <Script src="https://example.com/script.js" strategy="lazyOnload" />
+      )
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v13.0.0` | `beforeInteractive` and `afterInteractive` support added for App Router. |
+| `v12.2.4` | `onReady` prop added. |
+| `v12.2.2` | `beforeInteractive` allowed in `_document`. |
+| `v11.0.0` | `next/script` introduced. |

@@ -1,0 +1,147 @@
+---
+title: redirect
+description: API reference for the redirect function to redirect users to another URL.
+---
+
+The `redirect` function allows you to redirect the user to another URL. It can be used in [Server and Client Components](/app/getting-started/server-and-client-components), [Route Handlers](/app/api-reference/file-conventions/route), and [Server Functions](/app/getting-started/mutating-data).
+
+```tsx
+import { redirect } from 'next/navigation'
+
+export default async function Profile({ params }) {
+  const { id } = await params
+  const team = await fetchTeam(id)
+
+  if (!team) {
+    redirect('/login')
+  }
+}
+```
+
+## Parameters
+
+```ts
+redirect(path: string, type?: 'replace' | 'push'): never
+```
+
+<ParamField path="path" type="string" required>
+  The URL to redirect to. Can be a relative path (`'/login'`) or an absolute URL (`'https://example.com'`).
+</ParamField>
+
+<ParamField path="type" type="'replace' | 'push'">
+  The redirect type:
+  - `'replace'` (default outside Server Actions): replaces the current URL in the browser history stack.
+  - `'push'` (default in Server Actions): adds a new entry to the browser history stack.
+
+  ```ts
+  import { redirect, RedirectType } from 'next/navigation'
+
+  redirect('/redirect-to', RedirectType.replace)
+  ```
+
+  The `type` parameter has no effect in Server Components.
+</ParamField>
+
+## Returns
+
+`redirect` does not return a value — it uses the TypeScript `never` type so you do not need `return redirect()`.
+
+## Behavior
+
+- In a **streaming context**, inserts a `<meta>` tag to emit the redirect client-side.
+- In a **Server Action**, serves a `303 HTTP` redirect.
+- Otherwise, serves a `307 HTTP` redirect.
+- Accepts absolute URLs for redirecting to external sites.
+- `redirect` **throws** an error internally — call it **outside** `try/catch` blocks.
+- Can be called in Client Components during rendering, but **not in event handlers**. Use [`useRouter`](/app/api-reference/functions/use-router) for that.
+
+<Note>
+  For permanent (308) redirects, use [`permanentRedirect`](/app/api-reference/functions/redirect). For redirects before rendering, configure them in `next.config.js` or Proxy.
+</Note>
+
+## Examples
+
+### Server Component
+
+```tsx
+import { redirect } from 'next/navigation'
+
+async function fetchTeam(id: string) {
+  const res = await fetch('https://...')
+  if (!res.ok) return undefined
+  return res.json()
+}
+
+export default async function Profile({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const team = await fetchTeam(id)
+
+  if (!team) {
+    redirect('/login')
+  }
+  // ...
+}
+```
+
+### Client Component
+
+```tsx
+'use client'
+
+import { redirect, usePathname } from 'next/navigation'
+
+export function ClientRedirect() {
+  const pathname = usePathname()
+
+  if (pathname.startsWith('/admin') && !pathname.includes('/login')) {
+    redirect('/admin/login')
+  }
+
+  return <div>Login Page</div>
+}
+```
+
+### Via Server Action
+
+```tsx
+// app/client-redirect.tsx
+'use client'
+import { navigate } from './actions'
+
+export function ClientRedirect() {
+  return (
+    <form action={navigate}>
+      <input type="text" name="id" />
+      <button>Submit</button>
+    </form>
+  )
+}
+```
+
+```ts
+// app/actions.ts
+'use server'
+import { redirect } from 'next/navigation'
+
+export async function navigate(data: FormData) {
+  redirect(`/posts/${data.get('id')}`)
+}
+```
+
+## FAQ
+
+### Why does `redirect` use 307 instead of 302?
+
+`302` temporary redirects change the HTTP method from `POST` to `GET`. `307` preserves the original method, which is critical for Server Actions that use `POST` requests.
+
+| Code | Type | Method preservation |
+|------|------|---------------------|
+| `302` | Temporary redirect | Changes POST to GET |
+| `307` | Temporary redirect | Preserves POST |
+| `308` | Permanent redirect | Preserves POST |
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v13.0.0` | `redirect` introduced. |

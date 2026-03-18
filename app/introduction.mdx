@@ -1,0 +1,92 @@
+---
+title: App Router Introduction
+description: The Next.js App Router is a file-system based router built on React's latest features, including Server Components, Suspense, streaming, and Server Functions.
+---
+
+The **App Router** is Next.js's recommended routing solution, built on top of React's latest features such as [Server Components](https://react.dev/reference/rsc/server-components), [Suspense](https://react.dev/reference/react/Suspense), and [Server Functions](https://react.dev/reference/rsc/server-functions).
+
+It uses the file system to define routes. Folders represent URL segments and files like `page.tsx`, `layout.tsx`, and `loading.tsx` define the UI for each segment.
+
+## Key benefits
+
+<CardGroup cols={2}>
+  <Card title="Server Components by default" icon="server">
+    Pages and layouts are Server Components. Fetch data, access secrets, and render HTML on the server without shipping that logic to the browser.
+  </Card>
+  <Card title="Streaming and Suspense" icon="bolt">
+    Stream parts of the UI as they become ready. Show loading skeletons instantly while async data loads in the background.
+  </Card>
+  <Card title="Nested layouts" icon="layout">
+    Share UI across routes without re-rendering. Layouts persist across navigations and preserve their state.
+  </Card>
+  <Card title="Server Functions" icon="function">
+    Run server-side mutations directly from forms and event handlers. No need to write separate API routes for data mutations.
+  </Card>
+  <Card title="Built-in caching" icon="database">
+    Use the `use cache` directive to cache data and components at any granularity, with automatic Partial Prerendering.
+  </Card>
+  <Card title="TypeScript-first" icon="code">
+    Full TypeScript support with auto-generated `PageProps` and `LayoutProps` helpers inferred from your file structure.
+  </Card>
+</CardGroup>
+
+## App Router vs Pages Router
+
+Next.js supports two routers: the **App Router** and the **Pages Router**. The App Router is the modern, recommended approach.
+
+| Feature | App Router | Pages Router |
+| --- | --- | --- |
+| Default rendering | Server Components | Client-side |
+| Data fetching | `async`/`await` in components | `getServerSideProps`, `getStaticProps` |
+| Layouts | Nested, file-based | Manual `_app.js` |
+| Streaming | Built-in via Suspense | Not supported |
+| Server mutations | Server Functions | API routes |
+| Caching | `use cache` directive + PPR | Manual ISR / SWR |
+| TypeScript helpers | Auto-generated `PageProps` | Manual types |
+
+<Note>
+Both routers can coexist in the same project. You can incrementally migrate from Pages Router to App Router. Pages Router documentation remains available at the [Pages Router section](/pages).
+</Note>
+
+## When to use the App Router
+
+Use the App Router for all new Next.js projects. It provides better performance, a simpler mental model for data fetching, and access to the full React feature set.
+
+Consider keeping the Pages Router if:
+- You have an existing large Pages Router codebase and cannot migrate incrementally.
+- You rely on third-party libraries that have not yet updated for React Server Components.
+
+## Getting started
+
+<CardGroup cols={2}>
+  <Card title="Installation" href="/app/getting-started/installation">
+    Create a new Next.js app with `create-next-app` and set up TypeScript, ESLint, and path aliases.
+  </Card>
+  <Card title="Project Structure" href="/app/getting-started/project-structure">
+    Learn the folder and file conventions, routing files, and how to organize your codebase.
+  </Card>
+  <Card title="Layouts and Pages" href="/app/getting-started/layouts-and-pages">
+    Create your first pages and shared layouts, and define dynamic route segments.
+  </Card>
+  <Card title="Linking and Navigating" href="/app/getting-started/linking-and-navigating">
+    Understand prefetching, streaming, and client-side transitions for fast navigation.
+  </Card>
+  <Card title="Server and Client Components" href="/app/getting-started/server-and-client-components">
+    Learn when to use each component type and how to compose them together.
+  </Card>
+  <Card title="Fetching Data" href="/app/getting-started/fetching-data">
+    Fetch data on the server or client, stream results, and share data across components.
+  </Card>
+  <Card title="Mutating Data" href="/app/getting-started/mutating-data">
+    Use Server Functions and Server Actions to create, update, and delete data.
+  </Card>
+  <Card title="Caching" href="/app/getting-started/caching">
+    Cache data and UI at multiple levels using the `use cache` directive and Partial Prerendering.
+  </Card>
+  <Card title="Error Handling" href="/app/getting-started/error-handling">
+    Handle expected errors gracefully and catch uncaught exceptions with error boundaries.
+  </Card>
+  <Card title="Deploying" href="/app/getting-started/deploying">
+    Deploy to a Node.js server, Docker container, static export, or a managed platform.
+  </Card>
+</CardGroup>

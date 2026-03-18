@@ -1,0 +1,102 @@
+---
+title: Fast Refresh
+description: Fast Refresh is a React-powered hot module reloading experience that gives you near-instantaneous feedback on edits to your React components, preserving component state.
+---
+
+Fast Refresh is a React feature integrated into Next.js that live-reloads the browser when you save changes to a file, while preserving temporary client-side state. It has been enabled by default in all Next.js applications since **version 9.4**. With Fast Refresh enabled, most edits are visible within a second.
+
+## How it works
+
+Fast Refresh behavior depends on what you export from the file you edit:
+
+<AccordionGroup>
+  <Accordion title="Files that only export React components">
+    Fast Refresh updates the code only for that file and re-renders the component. You can edit styles, rendering logic, event handlers, and effects — state is preserved.
+  </Accordion>
+  <Accordion title="Files with non-React exports">
+    Fast Refresh re-runs both that file and all other files that import it. For example, if `Button.js` and `Modal.js` both import `theme.js`, editing `theme.js` triggers updates for both components.
+  </Accordion>
+  <Accordion title="Files imported outside the React tree">
+    Fast Refresh falls back to a **full page reload**. This happens when a file renders a React component but also exports a value consumed by a non-React utility. Consider migrating shared constants to a dedicated file imported by both the component and the utility.
+  </Accordion>
+</AccordionGroup>
+
+## Error resilience
+
+Fast Refresh is designed to recover gracefully from errors without losing state.
+
+### Syntax errors
+
+If you introduce a syntax error, save the fix and the error disappears automatically. You do not need to reload the app, and **component state is not lost**.
+
+### Runtime errors
+
+If a mistake leads to a runtime error inside your component, a contextual overlay appears. Fixing the error automatically dismisses the overlay without reloading the app.
+
+- **Non-rendering errors:** Component state is retained.
+- **Rendering errors:** React remounts your application using the updated code to ensure a clean state.
+
+### Error boundaries
+
+If you use [error boundaries](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary) in your app, React retries rendering on the next edit after a rendering error. This prevents you from always being reset to the root app state.
+
+<Tip>
+  Error boundaries should be designed intentionally, not too granularly. They are active in production as well as development.
+</Tip>
+
+## State preservation
+
+Fast Refresh preserves local React state in the component you are editing, but only when it is safe to do so.
+
+### When state is preserved
+
+- Function components using `useState` and `useRef` retain their previous values, provided you do not change the arguments or the order of Hook calls.
+- Hooks with dependencies — `useEffect`, `useMemo`, `useCallback` — **always re-run** during Fast Refresh, regardless of whether their dependencies changed. This ensures your edits are reflected on screen.
+
+<Note>
+  A `useEffect` with an empty dependency array still re-runs once during Fast Refresh. Writing code resilient to occasional re-running is good practice and is enforced by React Strict Mode.
+</Note>
+
+### When state is reset
+
+Local state is reset in the following cases:
+
+- **Class components:** Only function components and Hooks preserve state.
+- **Files with mixed exports:** The file exports both a React component and something else.
+- **Higher-order components returning classes:** If `HOC(WrappedComponent)` returns a class, its state is reset.
+- **Anonymous arrow function exports:** `export default () => <div />;` prevents Fast Refresh from preserving local state. For large codebases, use the [`name-default-component` codemod](/app/guides/upgrading).
+
+<Tip>
+  Moving more of your codebase to function components and Hooks increases the cases where state is preserved.
+</Tip>
+
+## Forcing a state reset
+
+Sometimes you want to force state to reset and the component to remount — for example, when tweaking an animation that only plays on mount. Add a `// @refresh reset` comment anywhere in the file you're editing:
+
+```tsx
+// @refresh reset
+
+export default function Animation() {
+  // This component will remount on every edit to this file
+  return <div className="fade-in">Hello</div>
+}
+```
+
+This directive is local to the file and instructs Fast Refresh to remount components defined in that file on every edit.
+
+## Tips
+
+- You can use `console.log` or `debugger;` inside components you edit during development — they work as expected with Fast Refresh.
+- Imports are **case-sensitive**. Both fast and full refresh can fail when your import path does not match the actual filename case. For example, `'./header'` vs `'./Header'`.
+- Fast Refresh works with both Turbopack (default) and webpack.
+
+## Limitations
+
+| Limitation | Details |
+|---|---|
+| Class components | State is not preserved. |
+| Mixed-export files | State is reset when the file exports non-component values. |
+| HOC returning class | The returned class component's state is reset. |
+| Anonymous default exports | Use named exports or the `name-default-component` codemod. |
+| External tree imports | Falls back to a full page reload. |

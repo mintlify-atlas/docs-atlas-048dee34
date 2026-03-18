@@ -1,0 +1,233 @@
+---
+title: Styling
+description: Style your Next.js Pages Router application using CSS Modules, global CSS, Tailwind CSS, Sass, or CSS-in-JS libraries.
+---
+
+Next.js supports several approaches to styling. This page covers the most common options.
+
+## CSS Modules
+
+Next.js has built-in support for CSS Modules using the `.module.css` extension. CSS Modules scope styles locally by automatically generating unique class names.
+
+```css filename="components/Button.module.css"
+.button {
+  padding: 8px 16px;
+  background: #0070f3;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: #0060df;
+}
+```
+
+```tsx filename="components/Button.tsx"
+import styles from './Button.module.css'
+
+export default function Button({ children }: { children: React.ReactNode }) {
+  return <button className={styles.button}>{children}</button>
+}
+```
+
+<Note>
+  CSS Module files must end with `.module.css` or `.module.scss`. They can be imported from anywhere in your project.
+</Note>
+
+## Global CSS
+
+Global CSS must be imported in `pages/_app.tsx`. It cannot be imported in other files.
+
+```css filename="styles/globals.css"
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+```
+
+```tsx filename="pages/_app.tsx"
+import type { AppProps } from 'next/app'
+import '../styles/globals.css'
+
+export default function MyApp({ Component, pageProps }: AppProps) {
+  return <Component {...pageProps} />
+}
+```
+
+## Tailwind CSS
+
+Tailwind CSS is a popular utility-first CSS framework that works well with Next.js.
+
+<Steps>
+  <Step title="Install Tailwind">
+    ```bash
+    npm install -D tailwindcss postcss autoprefixer
+    npx tailwindcss init -p
+    ```
+  </Step>
+  <Step title="Configure content paths">
+    ```js filename="tailwind.config.js"
+    /** @type {import('tailwindcss').Config} */
+    module.exports = {
+      content: [
+        './pages/**/*.{js,ts,jsx,tsx,mdx}',
+        './components/**/*.{js,ts,jsx,tsx,mdx}',
+      ],
+      theme: {
+        extend: {},
+      },
+      plugins: [],
+    }
+    ```
+  </Step>
+  <Step title="Add Tailwind directives to globals.css">
+    ```css filename="styles/globals.css"
+    @tailwind base;
+    @tailwind components;
+    @tailwind utilities;
+    ```
+  </Step>
+  <Step title="Import globals.css in _app.tsx">
+    ```tsx filename="pages/_app.tsx"
+    import '../styles/globals.css'
+    import type { AppProps } from 'next/app'
+
+    export default function MyApp({ Component, pageProps }: AppProps) {
+      return <Component {...pageProps} />
+    }
+    ```
+  </Step>
+</Steps>
+
+Now you can use Tailwind classes in any component:
+
+```tsx
+export default function Card() {
+  return (
+    <div className="rounded-lg shadow-md p-6 bg-white">
+      <h2 className="text-xl font-bold text-gray-900">Card Title</h2>
+      <p className="mt-2 text-gray-600">Card content</p>
+    </div>
+  )
+}
+```
+
+## Sass
+
+Next.js has built-in support for Sass (`.scss` and `.sass` files).
+
+```bash
+npm install --save-dev sass
+```
+
+Use Sass with CSS Modules:
+
+```scss filename="components/Button.module.scss"
+$primary: #0070f3;
+
+.button {
+  padding: 8px 16px;
+  background: $primary;
+  color: white;
+
+  &:hover {
+    background: darken($primary, 10%);
+  }
+}
+```
+
+Or as a global stylesheet:
+
+```scss filename="styles/globals.scss"
+$body-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+body {
+  font-family: $body-font;
+  margin: 0;
+}
+```
+
+## CSS-in-JS
+
+Next.js Pages Router supports inline styles and various CSS-in-JS libraries.
+
+### Inline Styles
+
+```tsx
+export default function Button() {
+  return (
+    <button
+      style={{
+        padding: '8px 16px',
+        background: '#0070f3',
+        color: 'white',
+        border: 'none',
+        borderRadius: '4px',
+      }}
+    >
+      Click me
+    </button>
+  )
+}
+```
+
+### styled-jsx (Built-in)
+
+Next.js ships with [styled-jsx](https://github.com/vercel/styled-jsx) — scoped CSS directly in components:
+
+```tsx
+export default function Button() {
+  return (
+    <>
+      <button className="btn">Click me</button>
+      <style jsx>{`
+        .btn {
+          padding: 8px 16px;
+          background: #0070f3;
+          color: white;
+          border: none;
+          border-radius: 4px;
+          cursor: pointer;
+        }
+        .btn:hover {
+          background: #0060df;
+        }
+      `}</style>
+    </>
+  )
+}
+```
+
+### Other CSS-in-JS Libraries
+
+Libraries like [styled-components](https://styled-components.com/) and [Emotion](https://emotion.sh/) require extra configuration in `_document.tsx` to avoid SSR style hydration issues. Check each library's Next.js integration guide.
+
+## Fonts with `next/font`
+
+Use `next/font` to load fonts with zero layout shift and without external network requests:
+
+```tsx filename="pages/_app.tsx"
+import { Inter } from 'next/font/google'
+import type { AppProps } from 'next/app'
+
+const inter = Inter({ subsets: ['latin'] })
+
+export default function MyApp({ Component, pageProps }: AppProps) {
+  return (
+    <main className={inter.className}>
+      <Component {...pageProps} />
+    </main>
+  )
+}
+```

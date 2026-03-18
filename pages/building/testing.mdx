@@ -1,0 +1,246 @@
+---
+title: Testing
+description: Set up testing in your Next.js Pages Router application with Jest, React Testing Library, and Playwright for end-to-end tests.
+---
+
+Next.js supports Jest for unit and integration testing, and Playwright or Cypress for end-to-end testing.
+
+## Jest and React Testing Library
+
+### Setup
+
+<Steps>
+  <Step title="Install dependencies">
+    ```bash
+    npm install --save-dev jest jest-environment-jsdom @testing-library/react @testing-library/jest-dom @testing-library/user-event
+    ```
+  </Step>
+  <Step title="Create Jest configuration">
+    ```js filename="jest.config.js"
+    const nextJest = require('next/jest')
+
+    const createJestConfig = nextJest({
+      // Path to your Next.js app
+      dir: './',
+    })
+
+    const customJestConfig = {
+      setupFilesAfterFramework: ['<rootDir>/jest.setup.js'],
+      testEnvironment: 'jest-environment-jsdom',
+      moduleNameMapper: {
+        '^@/(.*)$': '<rootDir>/$1',
+      },
+    }
+
+    module.exports = createJestConfig(customJestConfig)
+    ```
+  </Step>
+  <Step title="Create Jest setup file">
+    ```ts filename="jest.setup.ts"
+    import '@testing-library/jest-dom'
+    ```
+  </Step>
+  <Step title="Add test scripts to package.json">
+    ```json filename="package.json"
+    {
+      "scripts": {
+        "test": "jest",
+        "test:watch": "jest --watch"
+      }
+    }
+    ```
+  </Step>
+</Steps>
+
+### Testing Components
+
+```tsx filename="__tests__/components/Button.test.tsx"
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import Button from '@/components/Button'
+
+describe('Button', () => {
+  it('renders correctly', () => {
+    render(<Button>Click me</Button>)
+    expect(screen.getByRole('button', { name: 'Click me' })).toBeInTheDocument()
+  })
+
+  it('calls onClick when clicked', async () => {
+    const handleClick = jest.fn()
+    render(<Button onClick={handleClick}>Click me</Button>)
+
+    await userEvent.click(screen.getByRole('button'))
+    expect(handleClick).toHaveBeenCalledTimes(1)
+  })
+})
+```
+
+### Testing Pages
+
+Test a page component with mocked data:
+
+```tsx filename="__tests__/pages/index.test.tsx"
+import { render, screen } from '@testing-library/react'
+import Home from '@/pages/index'
+
+describe('Home page', () => {
+  it('renders the heading', () => {
+    render(<Home posts={[{ id: 1, title: 'First Post' }]} />)
+    expect(screen.getByRole('heading', { name: /first post/i })).toBeInTheDocument()
+  })
+})
+```
+
+### Testing Pages with `useRouter`
+
+Mock `next/router` to avoid router errors in tests:
+
+```tsx filename="__tests__/pages/blog.test.tsx"
+import { render, screen } from '@testing-library/react'
+import { useRouter } from 'next/router'
+import BlogPost from '@/pages/blog/[slug]'
+
+jest.mock('next/router', () => ({
+  useRouter: jest.fn(),
+}))
+
+describe('BlogPost page', () => {
+  it('renders the post', () => {
+    ;(useRouter as jest.Mock).mockReturnValue({
+      query: { slug: 'hello-world' },
+      pathname: '/blog/[slug]',
+    })
+
+    render(<BlogPost post={{ title: 'Hello World', body: 'Content...' }} />)
+    expect(screen.getByText('Hello World')).toBeInTheDocument()
+  })
+})
+```
+
+### Testing API Routes
+
+```tsx filename="__tests__/api/hello.test.ts"
+import { createMocks } from 'node-mocks-http'
+import handler from '@/pages/api/hello'
+
+describe('/api/hello', () => {
+  it('returns 200 with a message', async () => {
+    const { req, res } = createMocks({ method: 'GET' })
+    await handler(req, res)
+    expect(res._getStatusCode()).toBe(200)
+    expect(JSON.parse(res._getData())).toEqual({ message: 'Hello from Next.js!' })
+  })
+
+  it('returns 405 for POST requests', async () => {
+    const { req, res } = createMocks({ method: 'POST' })
+    await handler(req, res)
+    expect(res._getStatusCode()).toBe(405)
+  })
+})
+```
+
+Install `node-mocks-http` for API route testing:
+
+```bash
+npm install --save-dev node-mocks-http
+```
+
+## Playwright (End-to-End)
+
+### Setup
+
+<Steps>
+  <Step title="Install Playwright">
+    ```bash
+    npm init playwright@latest
+    ```
+
+    This installs Playwright and creates a `playwright.config.ts`.
+  </Step>
+  <Step title="Configure Playwright">
+    ```ts filename="playwright.config.ts"
+    import { defineConfig, devices } from '@playwright/test'
+
+    export default defineConfig({
+      testDir: './e2e',
+      fullyParallel: true,
+      forbidOnly: !!process.env.CI,
+      retries: process.env.CI ? 2 : 0,
+      workers: process.env.CI ? 1 : undefined,
+      use: {
+        baseURL: 'http://localhost:3000',
+        trace: 'on-first-retry',
+      },
+      projects: [
+        { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+      ],
+      webServer: {
+        command: 'npm run dev',
+        url: 'http://localhost:3000',
+        reuseExistingServer: !process.env.CI,
+      },
+    })
+    ```
+  </Step>
+  <Step title="Write your first e2e test">
+    ```ts filename="e2e/home.spec.ts"
+    import { test, expect } from '@playwright/test'
+
+    test('home page loads', async ({ page }) => {
+      await page.goto('/')
+      await expect(page).toHaveTitle(/My App/)
+    })
+
+    test('navigation works', async ({ page }) => {
+      await page.goto('/')
+      await page.click('a[href="/about"]')
+      await expect(page).toHaveURL('/about')
+      await expect(page.locator('h1')).toContainText('About')
+    })
+    ```
+  </Step>
+</Steps>
+
+### Running Tests
+
+```bash
+# Run e2e tests
+npx playwright test
+
+# Run with UI
+npx playwright test --ui
+
+# Run specific file
+npx playwright test e2e/home.spec.ts
+```
+
+## Continuous Integration
+
+Add test scripts for CI:
+
+```json filename="package.json"
+{
+  "scripts": {
+    "test": "jest --ci",
+    "test:e2e": "playwright test",
+    "test:e2e:ci": "CI=true playwright test"
+  }
+}
+```
+
+```yaml filename=".github/workflows/test.yml"
+name: Tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - uses: actions/setup-node@v3
+        with: { node-version: 20 }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps
+      - run: npm run test:e2e:ci
+```

@@ -1,0 +1,368 @@
+---
+title: Fetching Data
+description: Learn how to fetch data in Server and Client Components, stream content, and share data across your application.
+---
+
+This page explains how to fetch data in [Server](#server-components) and [Client](#client-components) Components, and how to [stream](#streaming) components that depend on async data.
+
+## Server Components
+
+### With the `fetch` API
+
+Turn your component into an async function and await the `fetch` call:
+
+<CodeGroup>
+  ```tsx app/blog/page.tsx
+  export default async function Page() {
+    const data = await fetch('https://api.vercel.app/blog')
+    const posts = await data.json()
+    return (
+      <ul>
+        {posts.map((post) => (
+          <li key={post.id}>{post.title}</li>
+        ))}
+      </ul>
+    )
+  }
+  ```
+
+  ```jsx app/blog/page.js
+  export default async function Page() {
+    const data = await fetch('https://api.vercel.app/blog')
+    const posts = await data.json()
+    return (
+      <ul>
+        {posts.map((post) => (
+          <li key={post.id}>{post.title}</li>
+        ))}
+      </ul>
+    )
+  }
+  ```
+</CodeGroup>
+
+<Note>
+Identical `fetch` requests in a React component tree are [memoized](/app/introduction) by default, so you can fetch data in the component that needs it instead of prop-drilling. `fetch` requests are not cached by default. Use the [`use cache`](/app/getting-started/caching) directive or wrap the component in `<Suspense>` to stream fresh data.
+</Note>
+
+### With an ORM or database
+
+Server Components run on the server, so credentials and query logic are never included in the client bundle:
+
+<CodeGroup>
+  ```tsx app/blog/page.tsx
+  import { db, posts } from '@/lib/db'
+
+  export default async function Page() {
+    const allPosts = await db.select().from(posts)
+    return (
+      <ul>
+        {allPosts.map((post) => (
+          <li key={post.id}>{post.title}</li>
+        ))}
+      </ul>
+    )
+  }
+  ```
+
+  ```jsx app/blog/page.js
+  import { db, posts } from '@/lib/db'
+
+  export default async function Page() {
+    const allPosts = await db.select().from(posts)
+    return (
+      <ul>
+        {allPosts.map((post) => (
+          <li key={post.id}>{post.title}</li>
+        ))}
+      </ul>
+    )
+  }
+  ```
+</CodeGroup>
+
+<Warning>
+Always authenticate and authorize requests inside Server Components. See the [data security guide](/app/guides/authentication) for best practices.
+</Warning>
+
+## Streaming
+
+When you fetch data in Server Components, the data is fetched and rendered for each request. If a data request is slow, the entire route is blocked.
+
+To improve initial load time, break the page into smaller chunks and progressively stream them from server to client.
+
+There are two ways to use streaming:
+
+### With `loading.js`
+
+Create a `loading.js` file in the same folder as your page to stream the **entire page** while data is being fetched:
+
+<CodeGroup>
+  ```tsx app/blog/loading.tsx
+  export default function Loading() {
+    return <div>Loading...</div>
+  }
+  ```
+
+  ```jsx app/blog/loading.js
+  export default function Loading() {
+    return <div>Loading...</div>
+  }
+  ```
+</CodeGroup>
+
+On navigation, the user sees the layout and loading state immediately. The new content is swapped in once rendering completes.
+
+Behind the scenes, `loading.js` is nested inside `layout.js` and automatically wraps `page.js` in a `<Suspense>` boundary.
+
+### With `<Suspense>`
+
+`<Suspense>` provides more granular control. Show static content immediately while streaming in specific components:
+
+<CodeGroup>
+  ```tsx app/blog/page.tsx
+  import { Suspense } from 'react'
+  import BlogList from '@/components/BlogList'
+  import BlogListSkeleton from '@/components/BlogListSkeleton'
+
+  export default function BlogPage() {
+    return (
+      <div>
+        {/* Sent to the client immediately */}
+        <header>
+          <h1>Welcome to the Blog</h1>
+          <p>Read the latest posts below.</p>
+        </header>
+        <main>
+          {/* Streamed in when the data is ready */}
+          <Suspense fallback={<BlogListSkeleton />}>
+            <BlogList />
+          </Suspense>
+        </main>
+      </div>
+    )
+  }
+  ```
+
+  ```jsx app/blog/page.js
+  import { Suspense } from 'react'
+  import BlogList from '@/components/BlogList'
+  import BlogListSkeleton from '@/components/BlogListSkeleton'
+
+  export default function BlogPage() {
+    return (
+      <div>
+        <header>
+          <h1>Welcome to the Blog</h1>
+          <p>Read the latest posts below.</p>
+        </header>
+        <main>
+          <Suspense fallback={<BlogListSkeleton />}>
+            <BlogList />
+          </Suspense>
+        </main>
+      </div>
+    )
+  }
+  ```
+</CodeGroup>
+
+## Client Components
+
+### Streaming data with the `use` API
+
+Fetch data in a Server Component and pass the **promise** (without awaiting) to a Client Component:
+
+<CodeGroup>
+  ```tsx app/blog/page.tsx
+  import Posts from '@/app/ui/posts'
+  import { Suspense } from 'react'
+
+  export default function Page() {
+    // Don't await — pass the promise to the client component
+    const posts = getPosts()
+
+    return (
+      <Suspense fallback={<div>Loading...</div>}>
+        <Posts posts={posts} />
+      </Suspense>
+    )
+  }
+  ```
+</CodeGroup>
+
+In the Client Component, use the `use` API to resolve the promise:
+
+<CodeGroup>
+  ```tsx app/ui/posts.tsx
+  'use client'
+  import { use } from 'react'
+
+  export default function Posts({
+    posts,
+  }: {
+    posts: Promise<{ id: string; title: string }[]>
+  }) {
+    const allPosts = use(posts)
+
+    return (
+      <ul>
+        {allPosts.map((post) => (
+          <li key={post.id}>{post.title}</li>
+        ))}
+      </ul>
+    )
+  }
+  ```
+
+  ```jsx app/ui/posts.js
+  'use client'
+  import { use } from 'react'
+
+  export default function Posts({ posts }) {
+    const allPosts = use(posts)
+
+    return (
+      <ul>
+        {allPosts.map((post) => (
+          <li key={post.id}>{post.title}</li>
+        ))}
+      </ul>
+    )
+  }
+  ```
+</CodeGroup>
+
+### Community libraries (SWR, React Query)
+
+Use libraries like [SWR](https://swr.vercel.app/) or [React Query](https://tanstack.com/query/latest) for client-side data fetching with built-in caching and revalidation:
+
+<CodeGroup>
+  ```tsx app/blog/page.tsx
+  'use client'
+  import useSWR from 'swr'
+
+  const fetcher = (url: string) => fetch(url).then((r) => r.json())
+
+  export default function BlogPage() {
+    const { data, error, isLoading } = useSWR(
+      'https://api.vercel.app/blog',
+      fetcher
+    )
+
+    if (isLoading) return <div>Loading...</div>
+    if (error) return <div>Error: {error.message}</div>
+
+    return (
+      <ul>
+        {data.map((post: { id: string; title: string }) => (
+          <li key={post.id}>{post.title}</li>
+        ))}
+      </ul>
+    )
+  }
+  ```
+</CodeGroup>
+
+## Examples
+
+### Sequential data fetching
+
+When one request depends on data from another, use nested async components with `<Suspense>`:
+
+<CodeGroup>
+  ```tsx app/artist/[username]/page.tsx
+  export default async function Page({
+    params,
+  }: {
+    params: Promise<{ username: string }>
+  }) {
+    const { username } = await params
+    const artist = await getArtist(username)
+
+    return (
+      <>
+        <h1>{artist.name}</h1>
+        {/* Stream in playlists after artist data loads */}
+        <Suspense fallback={<div>Loading...</div>}>
+          <Playlists artistID={artist.id} />
+        </Suspense>
+      </>
+    )
+  }
+
+  async function Playlists({ artistID }: { artistID: string }) {
+    const playlists = await getArtistPlaylists(artistID)
+
+    return (
+      <ul>
+        {playlists.map((playlist) => (
+          <li key={playlist.id}>{playlist.name}</li>
+        ))}
+      </ul>
+    )
+  }
+  ```
+</CodeGroup>
+
+### Parallel data fetching
+
+Initiate independent requests at the same time using `Promise.all`:
+
+<CodeGroup>
+  ```tsx app/artist/[username]/page.tsx
+  import Albums from './albums'
+
+  async function getArtist(username: string) {
+    const res = await fetch(`https://api.example.com/artist/${username}`)
+    return res.json()
+  }
+
+  async function getAlbums(username: string) {
+    const res = await fetch(`https://api.example.com/artist/${username}/albums`)
+    return res.json()
+  }
+
+  export default async function Page({
+    params,
+  }: {
+    params: Promise<{ username: string }>
+  }) {
+    const { username } = await params
+
+    // Initiate both requests in parallel
+    const artistData = getArtist(username)
+    const albumsData = getAlbums(username)
+
+    const [artist, albums] = await Promise.all([artistData, albumsData])
+
+    return (
+      <>
+        <h1>{artist.name}</h1>
+        <Albums list={albums} />
+      </>
+    )
+  }
+  ```
+</CodeGroup>
+
+<Note>
+If one request fails with `Promise.all`, the entire operation fails. Use [`Promise.allSettled`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/allSettled) to handle individual failures.
+</Note>
+
+### Sharing data with context and `React.cache`
+
+Share fetched data across both Server and Client Components by combining [`React.cache`](https://react.dev/reference/react/cache) with context providers:
+
+```ts app/lib/user.ts
+import { cache } from 'react'
+
+export const getUser = cache(async () => {
+  const res = await fetch('https://api.example.com/user')
+  return res.json()
+})
+```
+
+<Note>
+`React.cache` is scoped to the current request only. Each request gets its own memoization scope with no sharing between requests.
+</Note>

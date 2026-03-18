@@ -1,0 +1,50 @@
+---
+title: useParams
+description: API reference for the useParams hook to read dynamic route parameters in Client Components.
+---
+
+`useParams` is a **Client Component** hook that reads the current route's dynamic parameters filled in by the URL.
+
+```tsx
+'use client'
+
+import { useParams } from 'next/navigation'
+
+export default function ExampleClientComponent() {
+  const params = useParams<{ tag: string; item: string }>()
+
+  // Route -> /shop/[tag]/[item]
+  // URL   -> /shop/shoes/nike-air-max-97
+  // params -> { tag: 'shoes', item: 'nike-air-max-97' }
+  console.log(params)
+
+  return '...'
+}
+```
+
+## Parameters
+
+`useParams` takes no parameters.
+
+## Returns
+
+An object where each key is a dynamic segment name and each value is the segment's filled-in value.
+
+- Values are `string` for normal segments and `string[]` for catch-all segments (`[...slug]`).
+- Returns an empty object `{}` if the route has no dynamic segments.
+- Returns `null` in the Pages Router until the router is ready.
+
+### Examples
+
+| Route | URL | `useParams()` |
+|-------|-----|---------------|
+| `app/shop/page.js` | `/shop` | `{}` |
+| `app/shop/[slug]/page.js` | `/shop/1` | `{ slug: '1' }` |
+| `app/shop/[tag]/[item]/page.js` | `/shop/1/2` | `{ tag: '1', item: '2' }` |
+| `app/shop/[...slug]/page.js` | `/shop/1/2` | `{ slug: ['1', '2'] }` |
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v13.3.0` | `useParams` introduced. |

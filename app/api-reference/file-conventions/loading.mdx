@@ -1,0 +1,118 @@
+---
+title: loading.js
+description: API reference for the loading.js file convention in the Next.js App Router.
+---
+
+The `loading.js` file creates meaningful loading UI using [React Suspense](https://react.dev/reference/react/Suspense). It automatically shows an instant loading state while the content of a route segment streams in from the server, then swaps in the new content once rendering is complete.
+
+<CodeGroup>
+```tsx title="app/dashboard/loading.tsx"
+export default function Loading() {
+  return <LoadingSkeleton />
+}
+```
+
+```jsx title="app/dashboard/loading.js"
+export default function Loading() {
+  return <LoadingSkeleton />
+}
+```
+</CodeGroup>
+
+`loading.js` wraps the `page.js` file and any children in its folder in a `<Suspense>` boundary. The layout and template in the same segment are **not** wrapped and remain interactive.
+
+<Note>
+  `loading.js` is a [Server Component](/app/getting-started/server-and-client-components) by default but can also be used as a Client Component with the `'use client'` directive.
+</Note>
+
+## Reference
+
+### Parameters
+
+Loading UI components do not accept any parameters.
+
+## Behavior
+
+### Navigation
+
+- The loading fallback UI is **prefetched**, making navigation appear immediate unless prefetching hasn't completed.
+- Navigation is **interruptible** — changing routes does not need to wait for content to fully load before navigating elsewhere.
+- **Shared layouts** remain interactive while new route segments load.
+
+### Instant Loading States
+
+An instant loading state is fallback UI shown immediately upon navigation. Pre-render loading indicators such as skeletons and spinners, or a meaningful part of future screens such as a cover photo or title. This helps users understand the app is responding.
+
+In the [component hierarchy](/app/getting-started/project-structure#component-hierarchy), `loading.js` wraps `not-found.js`, `page.js`, and nested `layout.js` files in a `<Suspense>` boundary. It does **not** wrap `layout.js`, `template.js`, or `error.js` in the same segment.
+
+<Warning>
+  If the layout accesses uncached or runtime data (e.g., `cookies()`, `headers()`, or uncached fetches), `loading.js` **will not** show a fallback for the layout's own loading state. To ensure instant navigation, move uncached data fetching from `layout.js` into `page.js`, or wrap runtime data access in the layout in an explicit `<Suspense>` boundary.
+</Warning>
+
+### SEO
+
+- For bots that cannot execute JavaScript (e.g., Twitterbot), Next.js resolves [`generateMetadata`](/app/api-reference/functions/generate-metadata) before streaming, placing metadata in the initial HTML `<head>`.
+- Otherwise, Next.js uses [streaming metadata](/app/api-reference/functions/generate-metadata#streaming-metadata) and detects user agents to choose between blocking and streaming behavior.
+- Streaming is server-rendered and does not negatively impact SEO.
+
+### Status Codes
+
+When streaming, a `200` status code is returned to signal the request was successful. The server can communicate errors within the streamed content itself — for example, when using [`redirect`](/app/api-reference/functions/redirect) or [`notFound`](/app/api-reference/functions/not-found). Since response headers are already sent when streaming begins, the status code cannot be updated after that point.
+
+## Platform Support
+
+| Deployment Option | Supported |
+| --- | --- |
+| [Node.js server](/app/getting-started/deploying#nodejs-server) | Yes |
+| [Docker container](/app/getting-started/deploying#docker) | Yes |
+| [Static export](/app/getting-started/deploying#static-export) | No |
+| [Adapters](/app/getting-started/deploying#adapters) | Platform-specific |
+
+## Examples
+
+### Skeleton Loading State
+
+```tsx title="app/dashboard/loading.tsx"
+export default function Loading() {
+  return (
+    <div className="animate-pulse space-y-4">
+      <div className="h-8 bg-gray-200 rounded w-1/4" />
+      <div className="h-4 bg-gray-200 rounded w-3/4" />
+      <div className="h-4 bg-gray-200 rounded w-1/2" />
+    </div>
+  )
+}
+```
+
+### Streaming with Suspense
+
+In addition to `loading.js`, you can create Suspense boundaries manually for granular loading states within a page.
+
+```tsx title="app/dashboard/page.tsx"
+import { Suspense } from 'react'
+import { PostFeed, Weather } from './Components'
+
+export default function Page() {
+  return (
+    <section>
+      <Suspense fallback={<p>Loading feed...</p>}>
+        <PostFeed />
+      </Suspense>
+      <Suspense fallback={<p>Loading weather...</p>}>
+        <Weather />
+      </Suspense>
+    </section>
+  )
+}
+```
+
+Using Suspense boundaries gives you:
+
+1. **Streaming Server Rendering** — progressively renders HTML from the server to the client.
+2. **Selective Hydration** — React prioritizes making interactive the components the user interacts with first.
+
+## Version History
+
+| Version | Changes |
+| --- | --- |
+| `v13.0.0` | `loading` introduced. |

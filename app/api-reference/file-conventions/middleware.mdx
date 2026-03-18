@@ -1,0 +1,322 @@
+---
+title: middleware.js
+description: API reference for the middleware.js file convention in Next.js, formerly known as middleware and now also called proxy.
+---
+
+Middleware (also referred to as **Proxy**) lets you run code before a request is completed. Based on the incoming request, you can modify the response by rewriting, redirecting, modifying request or response headers, or responding directly.
+
+Middleware runs **before** cached content and routes are matched. Place a `middleware.ts` (or `.js`) file at the **root** of your project (at the same level as `app` or `pages`).
+
+<CodeGroup>
+```ts title="middleware.ts"
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+
+export function middleware(request: NextRequest) {
+  return NextResponse.redirect(new URL('/home', request.url))
+}
+
+export const config = {
+  matcher: '/about/:path*',
+}
+```
+
+```js title="middleware.js"
+import { NextResponse } from 'next/server'
+
+export function middleware(request) {
+  return NextResponse.redirect(new URL('/home', request.url))
+}
+
+export const config = {
+  matcher: '/about/:path*',
+}
+```
+</CodeGroup>
+
+## Exports
+
+### `middleware` function (required)
+
+The default export (or a named export called `middleware`) is the function Next.js calls for every matched request.
+
+```ts
+import type { NextRequest } from 'next/server'
+import { NextResponse } from 'next/server'
+
+export function middleware(request: NextRequest): NextResponse | Response | null | undefined {
+  // Your middleware logic
+  return NextResponse.next()
+}
+```
+
+### `config` export (optional)
+
+An optional named export that configures which routes the middleware runs on and other behavior.
+
+```ts title="middleware.ts"
+export const config = {
+  matcher: ['/api/:path*', '/dashboard/:path*'],
+}
+```
+
+## Reference
+
+### `middleware` Parameters
+
+<ParamField path="request" type="NextRequest">
+  A [`NextRequest`](/app/api-reference/functions/next-request) object extending the standard Web `Request` API. Provides access to:
+
+  - `request.nextUrl` — parsed URL with `pathname`, `searchParams`, `href`, and more.
+  - `request.cookies` — cookie store with `get`, `set`, and `delete` methods.
+  - `request.headers` — incoming request headers.
+  - `request.geo` — geolocation data (when available on the platform).
+  - `request.ip` — the request's IP address.
+</ParamField>
+
+### `config.matcher`
+
+Defines which paths the middleware runs on. Can be a string, an array of strings, or an array of matcher objects.
+
+```ts title="middleware.ts"
+export const config = {
+  // String: runs on a single path
+  matcher: '/about/:path*',
+
+  // Array: runs on multiple paths
+  // matcher: ['/about/:path*', '/dashboard/:path*'],
+
+  // Object array: advanced matching with conditions
+  // matcher: [
+  //   {
+  //     source: '/api/:path*',
+  //     has: [{ type: 'header', key: 'Authorization' }],
+  //   },
+  // ],
+}
+```
+
+**Matcher rules:**
+
+- Paths must start with `/`.
+- Can include named parameters: `/about/:path` matches `/about/a` but not `/about/a/b`.
+- Can use wildcards: `/about/:path*` matches `/about/a/b/c`.
+- Can use regular expressions in parentheses: `/about/(.*)`.
+
+<Note>
+  The `matcher` value must be a static value — it cannot be computed at runtime (e.g., from environment variables). Next.js analyzes the `matcher` at build time.
+</Note>
+
+**Matcher object fields:**
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `source` | `string` | The route pattern. Must start with `/`. |
+| `locale` | `false` | When `false`, exclude locale prefix from path matching. |
+| `has` | `RouteHas[]` | Conditions that must be present (header, cookie, query, or host). |
+| `missing` | `RouteHas[]` | Conditions that must be absent. |
+
+### `config.regions`
+
+Specify which deployment regions the middleware should run in (platform-specific).
+
+```ts title="middleware.ts"
+export const config = {
+  matcher: '/api/:path*',
+  regions: ['iad1', 'sfo1'],
+}
+```
+
+### `config.unstable_allowDynamic`
+
+A glob or array of globs that opt specific files out of dynamic code evaluation restrictions. Paths are relative to your project root.
+
+```ts title="middleware.ts"
+export const config = {
+  unstable_allowDynamic: [
+    '/lib/utilities.js',
+    '/node_modules/lodash/**',
+  ],
+}
+```
+
+## `NextResponse` API
+
+Middleware returns a `NextResponse` (or standard `Response`). Key static methods:
+
+| Method | Description |
+| --- | --- |
+| `NextResponse.next()` | Continue to the next handler. Optionally modify request headers. |
+| `NextResponse.redirect(url)` | Redirect the client to a different URL. |
+| `NextResponse.rewrite(url)` | Rewrite the request to a different URL without changing the browser URL. |
+| `NextResponse.json(body)` | Return a JSON response directly from middleware. |
+
+## Examples
+
+### Redirecting
+
+```ts title="middleware.ts"
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+
+export function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname === '/old-page') {
+    return NextResponse.redirect(new URL('/new-page', request.url))
+  }
+}
+```
+
+### Rewriting
+
+```ts title="middleware.ts"
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+
+export function middleware(request: NextRequest) {
+  // Rewrite /product/123 → /product/[id] internally
+  if (request.nextUrl.pathname.startsWith('/product/')) {
+    return NextResponse.rewrite(new URL('/product/[id]', request.url))
+  }
+}
+```
+
+### Modifying Request Headers
+
+```ts title="middleware.ts"
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+
+export function middleware(request: NextRequest) {
+  const requestHeaders = new Headers(request.headers)
+  requestHeaders.set('x-custom-header', 'my-value')
+
+  return NextResponse.next({
+    request: { headers: requestHeaders },
+  })
+}
+```
+
+### Modifying Response Headers
+
+```ts title="middleware.ts"
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+
+export function middleware(request: NextRequest) {
+  const response = NextResponse.next()
+  response.headers.set('x-frame-options', 'DENY')
+  return response
+}
+```
+
+### Reading and Setting Cookies
+
+```ts title="middleware.ts"
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+
+export function middleware(request: NextRequest) {
+  const token = request.cookies.get('auth-token')?.value
+
+  if (!token) {
+    return NextResponse.redirect(new URL('/login', request.url))
+  }
+
+  const response = NextResponse.next()
+  response.cookies.set('last-visit', new Date().toISOString())
+  return response
+}
+
+export const config = {
+  matcher: '/dashboard/:path*',
+}
+```
+
+### Authentication Guard
+
+```ts title="middleware.ts"
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+
+const PROTECTED_ROUTES = ['/dashboard', '/account', '/admin']
+
+export function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl
+  const isProtected = PROTECTED_ROUTES.some((route) =>
+    pathname.startsWith(route)
+  )
+
+  if (isProtected) {
+    const token = request.cookies.get('auth-token')?.value
+    if (!token) {
+      const loginUrl = new URL('/login', request.url)
+      loginUrl.searchParams.set('callbackUrl', pathname)
+      return NextResponse.redirect(loginUrl)
+    }
+  }
+
+  return NextResponse.next()
+}
+
+export const config = {
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.png$).*)',
+  ],
+}
+```
+
+### Geo-based Routing
+
+```ts title="middleware.ts"
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+
+export function middleware(request: NextRequest) {
+  const country = request.geo?.country ?? 'US'
+  const url = request.nextUrl.clone()
+
+  if (country === 'GB') {
+    url.pathname = `/uk${url.pathname}`
+    return NextResponse.rewrite(url)
+  }
+
+  return NextResponse.next()
+}
+```
+
+### Excluding Static Files
+
+A common pattern to run middleware on all routes except static files and API routes:
+
+```ts title="middleware.ts"
+export const config = {
+  matcher: [
+    /*
+     * Match all request paths except for:
+     * - _next/static (static files)
+     * - _next/image (image optimization)
+     * - favicon.ico
+     * - Files with an extension (e.g. .png, .jpg)
+     */
+    '/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+  ],
+}
+```
+
+## Runtime
+
+Middleware runs in the **Edge runtime** by default. This means:
+
+- Node.js APIs like `fs`, `path`, or `crypto` are not available.
+- Use Web APIs (`fetch`, `Request`, `Response`, `TextEncoder`, etc.) instead.
+- Cold starts are minimal and execution is fast.
+
+## Version History
+
+| Version | Changes |
+| --- | --- |
+| `v13.1.0` | Advanced middleware flags added. |
+| `v13.0.0` | Middleware can modify request and response headers. |
+| `v12.2.0` | Middleware is stable. |
+| `v12.0.9` | Enforce absolute URLs in Edge Runtime. |
+| `v12.0.0` | Middleware (Beta) added. |

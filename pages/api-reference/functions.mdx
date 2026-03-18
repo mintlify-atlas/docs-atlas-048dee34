@@ -1,0 +1,319 @@
+---
+title: Functions
+description: API reference for Next.js Pages Router functions — useRouter, getServerSideProps, getStaticProps, getStaticPaths, and getInitialProps.
+---
+
+The Pages Router provides several functions for data fetching and client-side navigation.
+
+## `useRouter`
+
+Access the router object inside any React component.
+
+```tsx
+import { useRouter } from 'next/router'
+
+export default function Page() {
+  const router = useRouter()
+  return <p>Current path: {router.pathname}</p>
+}
+```
+
+### Router Object Properties
+
+| Property | Type | Description |
+|---|---|---|
+| `pathname` | `string` | Path for the current route file (relative to `pages/`) |
+| `query` | `object` | Query string parsed as an object, includes dynamic route params |
+| `asPath` | `string` | Actual path shown in browser (with query string) |
+| `isFallback` | `boolean` | Whether the page is in fallback mode |
+| `basePath` | `string` | Active basePath |
+| `locale` | `string` | Active locale |
+| `locales` | `string[]` | All supported locales |
+| `defaultLocale` | `string` | Default locale |
+| `isReady` | `boolean` | Whether router fields are hydrated client-side |
+| `isPreview` | `boolean` | Whether in preview mode |
+
+### Router Methods
+
+#### `router.push(url, as?, options?)`
+
+Navigate to a new route:
+
+```tsx
+router.push('/about')
+router.push({ pathname: '/blog/[slug]', query: { slug: 'hello' } })
+```
+
+Options:
+- `scroll` — Scroll to top after navigation (default: `true`)
+- `shallow` — Update URL without re-running data fetching (default: `false`)
+- `locale` — Navigate with a specific locale
+
+#### `router.replace(url, as?, options?)`
+
+Navigate without adding to history stack:
+
+```tsx
+router.replace('/login')
+```
+
+#### `router.back()`
+
+Go back in history:
+
+```tsx
+router.back()
+```
+
+#### `router.reload()`
+
+Reload the current page:
+
+```tsx
+router.reload()
+```
+
+#### `router.prefetch(url)`
+
+Manually prefetch a page (useful for non-`<Link>` navigations):
+
+```tsx
+useEffect(() => {
+  router.prefetch('/dashboard')
+}, [router])
+```
+
+### Router Events
+
+Listen to navigation events in `_app.tsx`:
+
+```tsx filename="pages/_app.tsx"
+import { useEffect } from 'react'
+import { useRouter } from 'next/router'
+import type { AppProps } from 'next/app'
+
+export default function MyApp({ Component, pageProps }: AppProps) {
+  const router = useRouter()
+
+  useEffect(() => {
+    const handleStart = (url: string) => console.log(`Navigating to ${url}`)
+    const handleComplete = (url: string) => console.log(`Navigated to ${url}`)
+
+    router.events.on('routeChangeStart', handleStart)
+    router.events.on('routeChangeComplete', handleComplete)
+
+    return () => {
+      router.events.off('routeChangeStart', handleStart)
+      router.events.off('routeChangeComplete', handleComplete)
+    }
+  }, [router])
+
+  return <Component {...pageProps} />
+}
+```
+
+Available events: `routeChangeStart`, `routeChangeComplete`, `routeChangeError`, `beforeHistoryChange`, `hashChangeStart`, `hashChangeComplete`.
+
+### `withRouter` HOC
+
+For class components, use `withRouter` instead of `useRouter`:
+
+```tsx
+import { withRouter } from 'next/router'
+import type { NextRouter } from 'next/router'
+
+function Page({ router }: { router: NextRouter }) {
+  return <p>{router.pathname}</p>
+}
+
+export default withRouter(Page)
+```
+
+---
+
+## `getServerSideProps`
+
+Fetch data on every request (Server-Side Rendering).
+
+```tsx filename="pages/profile.tsx"
+import type { GetServerSideProps, InferGetServerSidePropsType } from 'next'
+
+type User = { name: string }
+
+export const getServerSideProps: GetServerSideProps<{ user: User }> = async (context) => {
+  const user = await fetchUser(context.req.cookies['token'])
+  if (!user) return { redirect: { destination: '/login', permanent: false } }
+  return { props: { user } }
+}
+
+export default function Profile({
+  user,
+}: InferGetServerSidePropsType<typeof getServerSideProps>) {
+  return <p>Hello, {user.name}</p>
+}
+```
+
+### Context Parameter
+
+| Property | Description |
+|---|---|
+| `params` | Route params for dynamic routes |
+| `req` | HTTP `IncomingMessage` (includes `cookies`) |
+| `res` | HTTP `ServerResponse` |
+| `query` | Query string object |
+| `preview` | Whether in preview mode (deprecated — use `draftMode`) |
+| `previewData` | Preview data (deprecated — use `draftMode`) |
+| `draftMode` | Whether in draft mode |
+| `resolvedUrl` | Normalized request URL |
+| `locale` | Active locale |
+
+### Return Values
+
+```ts
+// Return props
+return { props: { user } }
+
+// Return 404
+return { notFound: true }
+
+// Redirect
+return { redirect: { destination: '/login', permanent: false } }
+```
+
+---
+
+## `getStaticProps`
+
+Fetch data at build time (Static Site Generation).
+
+```tsx filename="pages/blog.tsx"
+import type { GetStaticProps, InferGetStaticPropsType } from 'next'
+
+type Post = { id: number; title: string }
+
+export const getStaticProps: GetStaticProps<{ posts: Post[] }> = async (context) => {
+  const posts = await fetchPosts()
+  return {
+    props: { posts },
+    revalidate: 60, // ISR: re-generate every 60 seconds
+  }
+}
+
+export default function Blog({
+  posts,
+}: InferGetStaticPropsType<typeof getStaticProps>) {
+  return <ul>{posts.map((p) => <li key={p.id}>{p.title}</li>)}</ul>
+}
+```
+
+### Context Parameter
+
+| Property | Description |
+|---|---|
+| `params` | Route params (for dynamic routes using `getStaticPaths`) |
+| `preview` | Preview mode flag (deprecated) |
+| `previewData` | Preview data (deprecated) |
+| `draftMode` | Draft mode flag |
+| `locale` | Active locale |
+| `revalidateReason` | `'build'`, `'stale'`, or `'on-demand'` |
+
+### Return Values
+
+```ts
+// Return props (with optional ISR)
+return { props: { posts }, revalidate: 60 }
+
+// Return 404
+return { notFound: true }
+
+// Redirect
+return { redirect: { destination: '/', permanent: false } }
+```
+
+### `x-nextjs-cache` Header Values
+
+| Value | Meaning |
+|---|---|
+| `MISS` | Not in cache (first visit) |
+| `STALE` | In cache but past revalidate window |
+| `HIT` | In cache and fresh |
+
+---
+
+## `getStaticPaths`
+
+Specify which dynamic route paths to pre-render at build time. Must be used with `getStaticProps`.
+
+```tsx filename="pages/blog/[slug].tsx"
+import type { GetStaticPaths, GetStaticProps } from 'next'
+
+export const getStaticPaths: GetStaticPaths = async () => {
+  const posts = await fetchPosts()
+  const paths = posts.map((post) => ({ params: { slug: post.slug } }))
+
+  return {
+    paths,
+    fallback: false, // 404 for unknown paths
+  }
+}
+
+export const getStaticProps: GetStaticProps = async ({ params }) => {
+  const post = await fetchPost(params!.slug as string)
+  return { props: { post } }
+}
+```
+
+### `fallback` Behavior
+
+| Value | Behavior |
+|---|---|
+| `false` | Paths not in `paths` return 404 |
+| `true` | Shows fallback page while generating — `router.isFallback` is `true` |
+| `'blocking'` | Blocks until page is generated (no fallback UI) |
+
+### Using `isFallback`
+
+```tsx
+import { useRouter } from 'next/router'
+
+export default function Post({ post }) {
+  const router = useRouter()
+  if (router.isFallback) return <p>Loading...</p>
+  return <article>{post.title}</article>
+}
+```
+
+---
+
+## `getInitialProps`
+
+<Warning>
+  `getInitialProps` is a legacy API. Use `getStaticProps` or `getServerSideProps` instead. Using `getInitialProps` in `_app.tsx` disables Automatic Static Optimization for all pages.
+</Warning>
+
+Runs on the server for initial page load and on the client during navigation.
+
+```tsx filename="pages/index.tsx"
+import type { NextPageContext } from 'next'
+
+Page.getInitialProps = async (ctx: NextPageContext) => {
+  const res = await fetch('https://api.example.com/data')
+  const data = await res.json()
+  return { data }
+}
+
+export default function Page({ data }: { data: any }) {
+  return <div>{JSON.stringify(data)}</div>
+}
+```
+
+### Context Object
+
+| Property | Description |
+|---|---|
+| `pathname` | Current route path |
+| `query` | Query string parsed as object |
+| `asPath` | Actual URL path shown in browser |
+| `req` | HTTP request object (server only) |
+| `res` | HTTP response object (server only) |
+| `err` | Error object if an error occurred |

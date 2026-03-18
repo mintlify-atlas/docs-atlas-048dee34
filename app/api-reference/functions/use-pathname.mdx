@@ -1,0 +1,107 @@
+---
+title: usePathname
+description: API reference for the usePathname hook to read the current URL pathname in Client Components.
+---
+
+`usePathname` is a **Client Component** hook that returns the current URL's **pathname**.
+
+```tsx
+'use client'
+
+import { usePathname } from 'next/navigation'
+
+export default function ExampleClientComponent() {
+  const pathname = usePathname()
+  return <p>Current pathname: {pathname}</p>
+}
+```
+
+## Parameters
+
+`usePathname` takes no parameters.
+
+## Returns
+
+Returns a `string` of the current URL pathname:
+
+| URL | Returned value |
+|-----|----------------|
+| `/` | `'/'` |
+| `/dashboard` | `'/dashboard'` |
+| `/dashboard?v=2` | `'/dashboard'` |
+| `/blog/hello-world` | `'/blog/hello-world'` |
+
+## Good to Know
+
+- `usePathname` intentionally requires a Client Component. Reading the URL from a Server Component is not supported by design, to allow layout state to be preserved across navigations.
+- Client Components with `usePathname` are rendered into HTML on initial page load and only re-render client-side on subsequent navigations.
+- If your app has rewrites in `next.config.js` or a Proxy, `usePathname()` reads the rewritten pathname. Use the [hydration mismatch pattern](#avoid-hydration-mismatch-with-rewrites) to mitigate mismatches.
+- When `cacheComponents` is enabled, `usePathname` may require a `Suspense` boundary if your route has a dynamic param (unless you use `generateStaticParams`).
+
+## Examples
+
+### Reacting to route changes
+
+```tsx
+'use client'
+
+import { useEffect } from 'react'
+import { usePathname, useSearchParams } from 'next/navigation'
+
+function ExampleClientComponent() {
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+
+  useEffect(() => {
+    // Do something on route change
+  }, [pathname, searchParams])
+}
+```
+
+### Active link styling
+
+```tsx
+'use client'
+
+import { usePathname } from 'next/navigation'
+import Link from 'next/link'
+
+export function NavLinks() {
+  const pathname = usePathname()
+
+  return (
+    <nav>
+      <Link className={pathname === '/' ? 'active' : ''} href="/">Home</Link>
+      <Link className={pathname === '/about' ? 'active' : ''} href="/about">About</Link>
+    </nav>
+  )
+}
+```
+
+### Avoid hydration mismatch with rewrites
+
+When a page is reached via a rewrite, `usePathname()` may return the rewritten path on the client, causing a mismatch with the server-rendered HTML. Isolate the pathname-dependent UI in a small component that renders a stable fallback server-side:
+
+```tsx
+'use client'
+
+import { useEffect, useState } from 'react'
+import { usePathname } from 'next/navigation'
+
+export default function PathnameBadge() {
+  const pathname = usePathname()
+  const [clientPathname, setClientPathname] = useState('')
+
+  useEffect(() => {
+    setClientPathname(pathname)
+  }, [pathname])
+
+  return <p>Current pathname: <span>{clientPathname}</span></p>
+}
+```
+
+## Version History
+
+| Version | Changes |
+|---------|---------|
+| `v13.0.0` | `usePathname` introduced. |

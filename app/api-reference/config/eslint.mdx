@@ -1,0 +1,232 @@
+---
+title: ESLint
+description: Configure ESLint for your Next.js application using the eslint-config-next package and the @next/eslint-plugin-next plugin.
+---
+
+Next.js provides an ESLint configuration package, [`eslint-config-next`](https://www.npmjs.com/package/eslint-config-next), that catches common issues in Next.js applications. It bundles the [`@next/eslint-plugin-next`](https://www.npmjs.com/package/@next/eslint-plugin-next) plugin along with recommended rule sets from [`eslint-plugin-react`](https://www.npmjs.com/package/eslint-plugin-react) and [`eslint-plugin-react-hooks`](https://www.npmjs.com/package/eslint-plugin-react-hooks).
+
+## Available Configurations
+
+| Package | Description |
+| --- | --- |
+| `eslint-config-next` | Base config with Next.js, React, and React Hooks rules. Supports JS and TS. |
+| `eslint-config-next/core-web-vitals` | Includes the base config and upgrades Core Web Vitals rules from warnings to errors. Recommended for most projects. |
+| `eslint-config-next/typescript` | Adds TypeScript-specific rules from [`typescript-eslint`](https://typescript-eslint.io/). Use alongside the base or core-web-vitals config. |
+
+## Setup
+
+<Steps>
+  <Step title="Install ESLint and the Next.js config">
+    <CodeGroup>
+    ```bash title="pnpm"
+    pnpm add -D eslint eslint-config-next
+    ```
+
+    ```bash title="npm"
+    npm i -D eslint eslint-config-next
+    ```
+
+    ```bash title="yarn"
+    yarn add --dev eslint eslint-config-next
+    ```
+
+    ```bash title="bun"
+    bun add -d eslint eslint-config-next
+    ```
+    </CodeGroup>
+  </Step>
+  <Step title="Create eslint.config.mjs">
+    ```js title="eslint.config.mjs"
+    import { defineConfig, globalIgnores } from 'eslint/config'
+    import nextVitals from 'eslint-config-next/core-web-vitals'
+
+    const eslintConfig = defineConfig([
+      ...nextVitals,
+      globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts']),
+    ])
+
+    export default eslintConfig
+    ```
+  </Step>
+  <Step title="Run ESLint">
+    <CodeGroup>
+    ```bash title="pnpm"
+    pnpm exec eslint .
+    ```
+
+    ```bash title="npm"
+    npx eslint .
+    ```
+    </CodeGroup>
+  </Step>
+</Steps>
+
+## `@next/eslint-plugin-next` Rules
+
+The following rules are included in the recommended configuration:
+
+| Rule | Description |
+| --- | --- |
+| `@next/next/google-font-display` | Enforce font-display behavior with Google Fonts. |
+| `@next/next/google-font-preconnect` | Ensure `preconnect` is used with Google Fonts. |
+| `@next/next/inline-script-id` | Enforce `id` attribute on `next/script` components with inline content. |
+| `@next/next/next-script-for-ga` | Prefer `next/script` for Google Analytics inline scripts. |
+| `@next/next/no-assign-module-variable` | Prevent assignment to the `module` variable. |
+| `@next/next/no-async-client-component` | Prevent Client Components from being async functions. |
+| `@next/next/no-css-tags` | Prevent manual `<link>` stylesheet tags. |
+| `@next/next/no-document-import-in-page` | Prevent importing `next/document` outside `pages/_document.js`. |
+| `@next/next/no-duplicate-head` | Prevent duplicate usage of `<Head>` in `pages/_document.js`. |
+| `@next/next/no-head-element` | Prevent usage of raw `<head>` element. |
+| `@next/next/no-html-link-for-pages` | Prevent `<a>` elements for internal Next.js navigation; use `<Link>` instead. |
+| `@next/next/no-img-element` | Prevent `<img>` element; use `next/image` for better performance. |
+| `@next/next/no-page-custom-font` | Prevent page-only custom fonts. |
+| `@next/next/no-script-component-in-head` | Prevent `next/script` inside `next/head`. |
+| `@next/next/no-sync-scripts` | Prevent synchronous `<script>` tags. |
+| `@next/next/no-title-in-document-head` | Prevent `<title>` with `Head` from `next/document`. |
+| `@next/next/no-typos` | Prevent common typos in Next.js data fetching functions. |
+| `@next/next/no-unwanted-polyfillio` | Prevent duplicate polyfills from Polyfill.io. |
+
+## Examples
+
+### With Core Web Vitals
+
+```js title="eslint.config.mjs"
+import { defineConfig, globalIgnores } from 'eslint/config'
+import nextVitals from 'eslint-config-next/core-web-vitals'
+
+const eslintConfig = defineConfig([
+  ...nextVitals,
+  globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts']),
+])
+
+export default eslintConfig
+```
+
+`eslint-config-next/core-web-vitals` upgrades certain `@next/eslint-plugin-next` rules from warnings to errors to enforce better Core Web Vitals scores.
+
+### With TypeScript
+
+```js title="eslint.config.mjs"
+import { defineConfig, globalIgnores } from 'eslint/config'
+import nextVitals from 'eslint-config-next/core-web-vitals'
+import nextTs from 'eslint-config-next/typescript'
+
+const eslintConfig = defineConfig([
+  ...nextVitals,
+  ...nextTs,
+  globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts']),
+])
+
+export default eslintConfig
+```
+
+TypeScript rules are based on [`plugin:@typescript-eslint/recommended`](https://typescript-eslint.io/linting/configs#recommended).
+
+### With Prettier
+
+Install `eslint-config-prettier` to avoid conflicts between ESLint and Prettier formatting rules:
+
+```bash
+npm i -D eslint-config-prettier
+```
+
+```js title="eslint.config.mjs"
+import { defineConfig, globalIgnores } from 'eslint/config'
+import nextVitals from 'eslint-config-next/core-web-vitals'
+import prettier from 'eslint-config-prettier/flat'
+
+const eslintConfig = defineConfig([
+  ...nextVitals,
+  prettier,
+  globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts']),
+])
+
+export default eslintConfig
+```
+
+### Disabling Rules
+
+```js title="eslint.config.mjs"
+import { defineConfig, globalIgnores } from 'eslint/config'
+import nextVitals from 'eslint-config-next/core-web-vitals'
+
+const eslintConfig = defineConfig([
+  ...nextVitals,
+  {
+    rules: {
+      'react/no-unescaped-entities': 'off',
+      '@next/next/no-page-custom-font': 'off',
+    },
+  },
+  globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts']),
+])
+
+export default eslintConfig
+```
+
+### Monorepo Setup
+
+If Next.js is not installed in your root directory, tell `@next/eslint-plugin-next` where to find your app using the `settings` property:
+
+```js title="eslint.config.mjs"
+import { defineConfig } from 'eslint/config'
+import eslintNextPlugin from '@next/eslint-plugin-next'
+
+const eslintConfig = defineConfig([
+  {
+    files: ['**/*.{js,jsx,ts,tsx}'],
+    plugins: { next: eslintNextPlugin },
+    settings: {
+      next: { rootDir: 'packages/my-app/' },
+    },
+  },
+])
+
+export default eslintConfig
+```
+
+`rootDir` can be a path (relative or absolute), a glob (e.g., `"packages/*/"`), or an array of paths and globs.
+
+### Lint Staged Files
+
+To run ESLint on staged files with [lint-staged](https://github.com/okonet/lint-staged), add the following to `.lintstagedrc.js`:
+
+```js title=".lintstagedrc.js"
+const path = require('path')
+
+const buildEslintCommand = (filenames) =>
+  `eslint --fix ${filenames.map((f) => `"${path.relative(process.cwd(), f)}"`).join(' ')}`
+
+module.exports = {
+  '*.{js,jsx,ts,tsx}': [buildEslintCommand],
+}
+```
+
+### Using the Plugin Directly
+
+If your project has conflicting plugins (e.g., `airbnb`, `react-app`), use `@next/eslint-plugin-next` directly to avoid collisions:
+
+```bash
+npm i -D @next/eslint-plugin-next
+```
+
+```js title="eslint.config.mjs"
+import { defineConfig } from 'eslint/config'
+import nextPlugin from '@next/eslint-plugin-next'
+
+const eslintConfig = defineConfig([
+  {
+    files: ['**/*.{js,jsx,ts,tsx}'],
+    plugins: { '@next/next': nextPlugin },
+    rules: { ...nextPlugin.configs.recommended.rules },
+  },
+])
+
+export default eslintConfig
+```
+
+## Version History
+
+| Version | Changes |
+| --- | --- |
+| `v16.0.0` | `next lint` and the `eslint` option in `next.config.js` were removed in favor of the ESLint CLI. A [codemod](/app/guides/upgrading) is available. |
